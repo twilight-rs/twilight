@@ -83,7 +83,7 @@ impl Queue {
 
     /// Whether the queue is stopped.
     const fn is_stopped(&self) -> bool {
-        !(self.in_flight || (self.is_exhausted() && self.reset.is_some()))
+        !self.in_flight && (!self.is_exhausted() || self.reset.is_none())
     }
 }
 
