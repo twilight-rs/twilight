@@ -247,7 +247,7 @@ pub struct BucketFuture {
     /// Bucket receiver.
     rx: oneshot::Receiver<Option<Bucket>>,
     /// Permit future.
-    #[expect(dead_code)]
+    #[expect(dead_code, reason = "must be alive to not cancel `rx`")]
     permit_future: MaybePermitFuture,
 }
 
