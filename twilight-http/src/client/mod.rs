@@ -35,7 +35,8 @@ use crate::{
         GetCurrentAuthorizationInformation, GetGateway, GetUserApplicationInfo, GetVoiceRegions,
         Method, Request, UpdateCurrentUserApplication,
         channel::{
-            CreatePin, CreateTypingTrigger, DeleteChannel, DeleteChannelPermission, DeletePin,
+            AddGroupDmRecipient, CreatePin, CreateTypingTrigger, DeleteChannel,
+            DeleteChannelPermission, DeletePin,
             FollowNewsChannel, GetChannel, GetPins, UpdateChannel, UpdateChannelPermission,
             invite::{CreateInvite, DeleteInvite, GetChannelInvites, GetInvite},
             message::{
@@ -2004,6 +2005,17 @@ impl Client {
         user_id: Id<UserMarker>,
     ) -> AddThreadMember<'_> {
         AddThreadMember::new(self, channel_id, user_id)
+    }
+
+    /// Add a recipient to a group DM using their access token.
+    pub const fn add_group_dm_recipient<'a>(
+        &'a self,
+        channel_id: Id<ChannelMarker>,
+        user_id: Id<UserMarker>,
+        access_token: &'a str,
+        nick: &'a str,
+    ) -> AddGroupDmRecipient<'a> {
+        AddGroupDmRecipient::new(self, channel_id, user_id, access_token, nick)
     }
 
     /// Start a thread in a forum channel.

@@ -7,6 +7,7 @@ pub mod stage;
 pub mod thread;
 pub mod webhook;
 
+mod add_group_dm_recipient;
 mod create_pin;
 mod create_typing_trigger;
 mod delete_channel;
@@ -20,7 +21,8 @@ mod update_channel;
 mod update_channel_permission;
 
 pub use self::{
-    create_pin::CreatePin, create_typing_trigger::CreateTypingTrigger,
+    add_group_dm_recipient::AddGroupDmRecipient, create_pin::CreatePin,
+    create_typing_trigger::CreateTypingTrigger,
     delete_channel::DeleteChannel, delete_channel_permission::DeleteChannelPermission,
     delete_channel_permission_configured::DeleteChannelPermissionConfigured, delete_pin::DeletePin,
     follow_news_channel::FollowNewsChannel, get_channel::GetChannel,

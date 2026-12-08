@@ -28,6 +28,13 @@ pub enum Route<'a> {
         guild_id: u64,
         user_id: u64,
     },
+    /// Route information to add a recipient to a group DM.
+    AddGroupDmRecipient {
+        /// The ID of the channel.
+        channel_id: u64,
+        /// The ID of the user.
+        user_id: u64,
+    },
     /// Route information to add a role to guild member.
     AddMemberRole {
         /// The ID of the guild.
@@ -1564,6 +1571,7 @@ impl Route<'_> {
             | Self::InteractionCallback { .. }
             | Self::SyncGuildIntegration { .. } => Method::Post,
             Self::AddGuildMember { .. }
+            | Self::AddGroupDmRecipient { .. }
             | Self::AddMemberRole { .. }
             | Self::AddThreadMember { .. }
             | Self::CreateBan { .. }
@@ -1666,6 +1674,16 @@ impl Display for Route<'_> {
                 f.write_str("channels/")?;
                 Display::fmt(channel_id, f)?;
                 f.write_str("/thread-members/")?;
+
+                Display::fmt(user_id, f)
+            }
+            Route::AddGroupDmRecipient {
+                channel_id,
+                user_id,
+            } => {
+                f.write_str("channels/")?;
+                Display::fmt(channel_id, f)?;
+                f.write_str("/recipients/")?;
 
                 Display::fmt(user_id, f)
             }
@@ -3342,6 +3360,18 @@ mod tests {
         assert_eq!(
             route.to_string(),
             format!("channels/{CHANNEL_ID}/thread-members/{USER_ID}")
+        );
+    }
+
+    #[test]
+    fn add_group_dm_recipient() {
+        let route = Route::AddGroupDmRecipient {
+            channel_id: CHANNEL_ID,
+            user_id: USER_ID,
+        };
+        assert_eq!(
+            route.to_string(),
+            format!("channels/{CHANNEL_ID}/recipients/{USER_ID}")
         );
     }
 
