@@ -36,7 +36,7 @@ use crate::{
         Method, Request, UpdateCurrentUserApplication,
         channel::{
             CreatePin, CreateTypingTrigger, DeleteChannel, DeleteChannelPermission, DeletePin,
-            FollowNewsChannel, GetChannel, GetPins, UpdateChannel, UpdateChannelPermission,
+            FollowNewsChannel, GetChannel, GetPins, RemoveGroupDmRecipient, UpdateChannel, UpdateChannelPermission,
             invite::{CreateInvite, DeleteInvite, GetChannelInvites, GetInvite},
             message::{
                 CreateMessage, CrosspostMessage, DeleteMessage, DeleteMessages, GetChannelMessages,
@@ -2153,6 +2153,15 @@ impl Client {
         user_id: Id<UserMarker>,
     ) -> RemoveThreadMember<'_> {
         RemoveThreadMember::new(self, channel_id, user_id)
+    }
+
+    /// Remove a recipient from a group DM.
+    pub const fn remove_group_dm_recipient(
+        &self,
+        channel_id: Id<ChannelMarker>,
+        user_id: Id<UserMarker>,
+    ) -> RemoveGroupDmRecipient<'_> {
+        RemoveGroupDmRecipient::new(self, channel_id, user_id)
     }
 
     /// Returns a [`ThreadMember`] in a thread.

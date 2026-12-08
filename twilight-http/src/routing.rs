@@ -1052,6 +1052,13 @@ pub enum Route<'a> {
         /// The ID of the message.
         message_id: u64,
     },
+    /// Route information to remove a recipient from a group DM.
+    RemoveGroupDmRecipient {
+        /// The ID of the channel.
+        channel_id: u64,
+        /// The ID of the user.
+        user_id: u64,
+    },
     /// Route information to remove a member from a guild.
     RemoveMember {
         /// The ID of the guild.
@@ -1410,6 +1417,7 @@ impl Route<'_> {
             | Self::LeaveGuild { .. }
             | Self::LeaveThread { .. }
             | Self::RemoveMember { .. }
+            | Self::RemoveGroupDmRecipient { .. }
             | Self::RemoveMemberRole { .. }
             | Self::RemoveThreadMember { .. }
             | Self::UnpinMessage { .. } => Method::Delete,
@@ -1666,6 +1674,16 @@ impl Display for Route<'_> {
                 f.write_str("channels/")?;
                 Display::fmt(channel_id, f)?;
                 f.write_str("/thread-members/")?;
+
+                Display::fmt(user_id, f)
+            }
+            Route::RemoveGroupDmRecipient {
+                channel_id,
+                user_id,
+            } => {
+                f.write_str("channels/")?;
+                Display::fmt(channel_id, f)?;
+                f.write_str("/recipients/")?;
 
                 Display::fmt(user_id, f)
             }
@@ -3342,6 +3360,18 @@ mod tests {
         assert_eq!(
             route.to_string(),
             format!("channels/{CHANNEL_ID}/thread-members/{USER_ID}")
+        );
+    }
+
+    #[test]
+    fn remove_group_dm_recipient() {
+        let route = Route::RemoveGroupDmRecipient {
+            channel_id: CHANNEL_ID,
+            user_id: USER_ID,
+        };
+        assert_eq!(
+            route.to_string(),
+            format!("channels/{CHANNEL_ID}/recipients/{USER_ID}")
         );
     }
 
