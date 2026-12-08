@@ -246,6 +246,7 @@ impl EmbedBuilder {
             content_type: None,
             placeholder: None,
             placeholder_version: None,
+            description: None,
             flags: None,
         });
 
@@ -276,6 +277,7 @@ impl EmbedBuilder {
             proxy_url: None,
             url: image_source.0,
             width: None,
+            description: None,
         });
 
         self

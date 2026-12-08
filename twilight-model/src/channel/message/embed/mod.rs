@@ -149,6 +149,7 @@ mod tests {
                 // Thumbhash of the twilight project logo.
                 placeholder: Some("zSeKDQIoCLiHeIKeiLyfrsBqCIaYaHJ2Vg".to_owned()),
                 placeholder_version: Some(1),
+                description: None,
                 flags: Some(EmbedMediaFlags::IS_ANIMATED),
             }),
             kind: "rich".to_owned(),
@@ -161,6 +162,7 @@ mod tests {
                 proxy_url: Some("https://cdn.example.com/1-hash.png".to_owned()),
                 url: "https://example.com/1.png".to_owned(),
                 width: Some(2560),
+                description: None,
             }),
             timestamp: Some(timestamp),
             title: Some("a title".to_owned()),
@@ -174,6 +176,7 @@ mod tests {
                 // Thumbhash of the twilight project logo.
                 placeholder: Some("zSeKDQIoCLiHeIKeiLyfrsBqCIaYaHJ2Vg".to_owned()),
                 placeholder_version: Some(1),
+                description: None,
                 flags: Some(EmbedMediaFlags::IS_ANIMATED),
             }),
         };

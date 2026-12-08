@@ -9,6 +9,9 @@ pub struct EmbedThumbnail {
     pub url: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub width: Option<u64>,
+    /// Description (alt text) for the thumbnail.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[cfg(test)]
@@ -23,6 +26,7 @@ mod tests {
             proxy_url: Some("https://cdn.example.com/1-hash.png".to_owned()),
             url: "https://example.com/1.png".to_owned(),
             width: Some(2560),
+            description: Some("a twilight logo".to_owned()),
         };
 
         serde_test::assert_tokens(
@@ -30,7 +34,7 @@ mod tests {
             &[
                 Token::Struct {
                     name: "EmbedThumbnail",
-                    len: 4,
+                    len: 5,
                 },
                 Token::Str("height"),
                 Token::Some,
@@ -43,6 +47,9 @@ mod tests {
                 Token::Str("width"),
                 Token::Some,
                 Token::U64(2560),
+                Token::Str("description"),
+                Token::Some,
+                Token::Str("a twilight logo"),
                 Token::StructEnd,
             ],
         );

@@ -22,6 +22,9 @@ pub struct EmbedImage {
     /// Version of the placeholder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placeholder_version: Option<u64>,
+    /// Description (alt text) for the image.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Media flags for this image.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flags: Option<EmbedMediaFlags>,
@@ -44,6 +47,7 @@ mod tests {
             // Thumbhash of the twilight project logo.
             placeholder: Some("zSeKDQIoCLiHeIKeiLyfrsBqCIaYaHJ2Vg".to_owned()),
             placeholder_version: Some(1),
+            description: Some("a twilight logo".to_owned()),
             flags: Some(EmbedMediaFlags::IS_ANIMATED),
         };
 
@@ -52,7 +56,7 @@ mod tests {
             &[
                 Token::Struct {
                     name: "EmbedImage",
-                    len: 8,
+                    len: 9,
                 },
                 Token::Str("height"),
                 Token::Some,
@@ -74,6 +78,9 @@ mod tests {
                 Token::Str("placeholder_version"),
                 Token::Some,
                 Token::U64(1),
+                Token::Str("description"),
+                Token::Some,
+                Token::Str("a twilight logo"),
                 Token::Str("flags"),
                 Token::Some,
                 Token::U64(32),
