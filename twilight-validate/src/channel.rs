@@ -39,6 +39,9 @@ pub const CHANNEL_TOPIC_LENGTH_MAX: usize = 1024;
 /// Maximum user limit of an audio channel.
 pub const CHANNEL_USER_LIMIT_MAX: u16 = 99;
 
+/// Maximum length of a voice channel status.
+pub const CHANNEL_VOICE_STATUS_LENGTH_MAX: usize = 500;
+
 /// Returned when the channel can not be updated as configured.
 #[derive(Debug)]
 pub struct ChannelValidationError {
@@ -113,6 +116,9 @@ impl Display for ChannelValidationError {
 
                 Display::fmt(&CHANNEL_USER_LIMIT_MAX, f)
             }
+            ChannelValidationErrorType::VoiceStatusInvalid => {
+                f.write_str("the voice channel status is invalid")
+            }
         }
     }
 }
@@ -148,6 +154,8 @@ pub enum ChannelValidationErrorType {
     },
     /// User limit is greater than 99.
     UserLimitInvalid,
+    /// The length of the voice channel status is more than 500 characters.
+    VoiceStatusInvalid,
 }
 
 /// Ensure a channel's bitrate is collect.
@@ -224,6 +232,26 @@ pub fn forum_topic(value: impl AsRef<str>) -> Result<(), ChannelValidationError>
     } else {
         Err(ChannelValidationError {
             kind: ChannelValidationErrorType::TopicInvalid,
+        })
+    }
+}
+
+/// Ensure a voice channel status's length is correct.
+///
+/// # Errors
+///
+/// Returns an error of type [`VoiceStatusInvalid`] if the
+/// status is invalid.
+///
+/// [`VoiceStatusInvalid`]: ChannelValidationErrorType::VoiceStatusInvalid
+pub fn voice_status(value: impl AsRef<str>) -> Result<(), ChannelValidationError> {
+    let count = value.as_ref().chars().count();
+
+    if count <= CHANNEL_VOICE_STATUS_LENGTH_MAX {
+        Ok(())
+    } else {
+        Err(ChannelValidationError {
+            kind: ChannelValidationErrorType::VoiceStatusInvalid,
         })
     }
 }

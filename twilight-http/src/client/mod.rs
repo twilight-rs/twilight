@@ -36,7 +36,8 @@ use crate::{
         Method, Request, UpdateCurrentUserApplication,
         channel::{
             CreatePin, CreateTypingTrigger, DeleteChannel, DeleteChannelPermission, DeletePin,
-            FollowNewsChannel, GetChannel, GetPins, UpdateChannel, UpdateChannelPermission,
+            FollowNewsChannel, GetChannel, GetPins, SetVoiceChannelStatus, UpdateChannel,
+            UpdateChannelPermission,
             invite::{CreateInvite, DeleteInvite, GetChannelInvites, GetInvite},
             message::{
                 CreateMessage, CrosspostMessage, DeleteMessage, DeleteMessages, GetChannelMessages,
@@ -1761,6 +1762,17 @@ impl Client {
         channel_id: Id<ChannelMarker>,
     ) -> CreateTypingTrigger<'_> {
         CreateTypingTrigger::new(self, channel_id)
+    }
+
+    /// Set a voice channel's status.
+    ///
+    /// Pass `None` as the status to clear it.
+    pub const fn set_voice_channel_status<'a>(
+        &'a self,
+        channel_id: Id<ChannelMarker>,
+        status: Option<&'a str>,
+    ) -> SetVoiceChannelStatus<'a> {
+        SetVoiceChannelStatus::new(self, channel_id, status)
     }
 
     /// Create a DM channel with a user.

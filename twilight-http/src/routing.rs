@@ -1150,6 +1150,11 @@ pub enum Route<'a> {
         /// The ID of the guild.
         guild_id: u64,
     },
+    /// Route information to set a voice channel's status.
+    SetVoiceChannelStatus {
+        /// The ID of the channel.
+        channel_id: u64,
+    },
     /// Route information to sync a guild's integration.
     SyncGuildIntegration {
         /// The ID of the guild.
@@ -1572,6 +1577,7 @@ impl Route<'_> {
             | Self::PinMessage { .. }
             | Self::SetGlobalCommands { .. }
             | Self::SetGuildCommands { .. }
+            | Self::SetVoiceChannelStatus { .. }
             | Self::SyncTemplate { .. }
             | Self::UpdateCommandPermissions { .. }
             | Self::UpdateGuildOnboarding { .. }
@@ -1933,6 +1939,12 @@ impl Display for Route<'_> {
                 Display::fmt(channel_id, f)?;
 
                 f.write_str("/typing")
+            }
+            Route::SetVoiceChannelStatus { channel_id } => {
+                f.write_str("channels/")?;
+                Display::fmt(channel_id, f)?;
+
+                f.write_str("/voice-status")
             }
             Route::CreateWebhook { channel_id } | Route::GetChannelWebhooks { channel_id } => {
                 f.write_str("channels/")?;
@@ -3647,6 +3659,17 @@ mod tests {
             channel_id: CHANNEL_ID,
         };
         assert_eq!(route.to_string(), format!("channels/{CHANNEL_ID}/typing"));
+    }
+
+    #[test]
+    fn set_voice_channel_status() {
+        let route = Route::SetVoiceChannelStatus {
+            channel_id: CHANNEL_ID,
+        };
+        assert_eq!(
+            route.to_string(),
+            format!("channels/{CHANNEL_ID}/voice-status")
+        );
     }
 
     #[test]
