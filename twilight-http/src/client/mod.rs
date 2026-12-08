@@ -6,6 +6,7 @@ pub use self::{builder::ClientBuilder, interaction::InteractionClient};
 
 use crate::request::{
     application::{
+        GetApplicationActivityInstance,
         emoji::{
             AddApplicationEmoji, DeleteApplicationEmoji, ListApplicationEmojis,
             UpdateApplicationEmoji,
@@ -796,6 +797,15 @@ impl Client {
     /// Update the current user's application.
     pub const fn update_current_user_application(&self) -> UpdateCurrentUserApplication<'_> {
         UpdateCurrentUserApplication::new(self)
+    }
+
+    /// Get an application activity instance by its ID.
+    pub const fn application_activity_instance<'a>(
+        &'a self,
+        application_id: Id<ApplicationMarker>,
+        instance_id: &'a str,
+    ) -> GetApplicationActivityInstance<'a> {
+        GetApplicationActivityInstance::new(self, application_id, instance_id)
     }
 
     /// Update the current user.

@@ -418,6 +418,13 @@ pub enum Route<'a> {
         /// ID of the guild.
         guild_id: u64,
     },
+    /// Route information to get an application activity instance.
+    GetApplicationActivityInstance {
+        /// The ID of the application.
+        application_id: u64,
+        /// The ID of the activity instance.
+        instance_id: &'a str,
+    },
     GetApplicationEmojis {
         /// The ID of the application.
         application_id: u64,
@@ -1414,6 +1421,7 @@ impl Route<'_> {
             | Self::RemoveThreadMember { .. }
             | Self::UnpinMessage { .. } => Method::Delete,
             Self::GetActiveThreads { .. }
+            | Self::GetApplicationActivityInstance { .. }
             | Self::GetApplicationEmojis { .. }
             | Self::GetAnswerVoters { .. }
             | Self::GetAuditLogs { .. }
@@ -2391,6 +2399,16 @@ impl Display for Route<'_> {
                 Display::fmt(application_id, f)?;
 
                 f.write_str("/emojis")
+            }
+            Route::GetApplicationActivityInstance {
+                application_id,
+                instance_id,
+            } => {
+                f.write_str("applications/")?;
+                Display::fmt(application_id, f)?;
+                f.write_str("/activity-instances/")?;
+
+                f.write_str(instance_id)
             }
             Route::GetAuditLogs {
                 action_type,
@@ -3647,6 +3665,18 @@ mod tests {
             channel_id: CHANNEL_ID,
         };
         assert_eq!(route.to_string(), format!("channels/{CHANNEL_ID}/typing"));
+    }
+
+    #[test]
+    fn get_application_activity_instance() {
+        let route = Route::GetApplicationActivityInstance {
+            application_id: APPLICATION_ID,
+            instance_id: "instance-1",
+        };
+        assert_eq!(
+            route.to_string(),
+            format!("applications/{APPLICATION_ID}/activity-instances/instance-1")
+        );
     }
 
     #[test]
