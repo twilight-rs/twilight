@@ -16,7 +16,6 @@ use twilight_validate::command::{CommandValidationError, name as validate_name};
 
 struct CreateGlobalMessageCommandFields<'a> {
     default_member_permissions: Option<Permissions>,
-    dm_permission: Option<bool>,
     name: &'a str,
     name_localizations: Option<&'a HashMap<String, String>>,
     nsfw: Option<bool>,
@@ -44,7 +43,6 @@ impl<'a> CreateGlobalMessageCommand<'a> {
     ) -> Self {
         let fields = Ok(CreateGlobalMessageCommandFields {
             default_member_permissions: None,
-            dm_permission: None,
             name,
             name_localizations: None,
             nsfw: None,
@@ -68,17 +66,6 @@ impl<'a> CreateGlobalMessageCommand<'a> {
     pub const fn default_member_permissions(mut self, default: Permissions) -> Self {
         if let Ok(fields) = self.fields.as_mut() {
             fields.default_member_permissions = Some(default);
-        }
-
-        self
-    }
-
-    /// Set whether the command is available in DMs.
-    ///
-    /// Defaults to [`None`].
-    pub const fn dm_permission(mut self, dm_permission: bool) -> Self {
-        if let Ok(fields) = self.fields.as_mut() {
-            fields.dm_permission = Some(dm_permission);
         }
 
         self
@@ -144,7 +131,6 @@ impl TryIntoRequest for CreateGlobalMessageCommand<'_> {
         .json(&CommandBorrowed {
             application_id: Some(self.application_id),
             default_member_permissions: fields.default_member_permissions,
-            dm_permission: fields.dm_permission,
             description: None,
             description_localizations: None,
             kind: CommandType::Message,
