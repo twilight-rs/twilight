@@ -89,6 +89,14 @@ pub enum ComponentType {
     ///
     /// [`Checkbox`]: super::Checkbox
     Checkbox,
+    /// Component is an [`OverflowMenu`] containing groups of menu action items.
+    ///
+    /// [`OverflowMenu`]: super::OverflowMenu
+    OverflowMenu,
+    /// Component is a [`MenuActionItem`] within an overflow menu group.
+    ///
+    /// [`MenuActionItem`]: super::MenuActionItem
+    MenuActionItem,
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -116,6 +124,8 @@ impl From<u8> for ComponentType {
             21 => ComponentType::RadioGroup,
             22 => ComponentType::CheckboxGroup,
             23 => ComponentType::Checkbox,
+            25 => ComponentType::OverflowMenu,
+            26 => ComponentType::MenuActionItem,
             unknown => ComponentType::Unknown(unknown),
         }
     }
@@ -144,6 +154,8 @@ impl From<ComponentType> for u8 {
             ComponentType::RadioGroup => 21,
             ComponentType::CheckboxGroup => 22,
             ComponentType::Checkbox => 23,
+            ComponentType::OverflowMenu => 25,
+            ComponentType::MenuActionItem => 26,
             ComponentType::Unknown(unknown) => unknown,
         }
     }
@@ -187,6 +199,8 @@ impl ComponentType {
             ComponentType::RadioGroup => "RadioGroup",
             ComponentType::CheckboxGroup => "CheckboxGroup",
             ComponentType::Checkbox => "Checkbox",
+            ComponentType::OverflowMenu => "OverflowMenu",
+            ComponentType::MenuActionItem => "MenuActionItem",
             ComponentType::Unknown(_) => "Unknown",
         }
     }
@@ -240,6 +254,8 @@ mod tests {
         serde_test::assert_tokens(&ComponentType::RadioGroup, &[Token::U8(21)]);
         serde_test::assert_tokens(&ComponentType::CheckboxGroup, &[Token::U8(22)]);
         serde_test::assert_tokens(&ComponentType::Checkbox, &[Token::U8(23)]);
+        serde_test::assert_tokens(&ComponentType::OverflowMenu, &[Token::U8(25)]);
+        serde_test::assert_tokens(&ComponentType::MenuActionItem, &[Token::U8(26)]);
         serde_test::assert_tokens(&ComponentType::Unknown(99), &[Token::U8(99)]);
     }
 
@@ -265,6 +281,8 @@ mod tests {
         assert_eq!("RadioGroup", ComponentType::RadioGroup.name());
         assert_eq!("CheckboxGroup", ComponentType::CheckboxGroup.name());
         assert_eq!("Checkbox", ComponentType::Checkbox.name());
+        assert_eq!("OverflowMenu", ComponentType::OverflowMenu.name());
+        assert_eq!("MenuActionItem", ComponentType::MenuActionItem.name());
         assert_eq!("Unknown", ComponentType::Unknown(99).name());
     }
 }

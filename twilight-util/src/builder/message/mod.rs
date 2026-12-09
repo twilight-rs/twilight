@@ -10,6 +10,8 @@ mod container;
 mod file_display;
 mod file_upload;
 mod label;
+mod menu_action_item;
+mod overflow_menu;
 mod radio_group;
 mod section;
 mod select_menu;
@@ -26,6 +28,8 @@ pub use self::{
     file_display::FileDisplayBuilder,
     file_upload::FileUploadBuilder,
     label::LabelBuilder,
+    menu_action_item::MenuActionItemBuilder,
+    overflow_menu::{OverflowMenuBuilder, OverflowMenuGroupBuilder},
     radio_group::{RadioGroupBuilder, RadioGroupOptionBuilder},
     section::SectionBuilder,
     select_menu::{SelectMenuBuilder, SelectMenuOptionBuilder},

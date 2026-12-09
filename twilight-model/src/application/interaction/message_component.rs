@@ -93,4 +93,34 @@ mod tests {
             ],
         )
     }
+
+    #[test]
+    fn message_component_interaction_data_menu_action_item() {
+        let value = MessageComponentInteractionData {
+            component_type: ComponentType::MenuActionItem,
+            custom_id: "menu-item-1".to_owned(),
+            resolved: None,
+            values: Vec::new(),
+        };
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "MessageComponentInteractionData",
+                    len: 4,
+                },
+                Token::String("component_type"),
+                Token::U8(ComponentType::MenuActionItem.into()),
+                Token::String("custom_id"),
+                Token::String("menu-item-1"),
+                Token::String("resolved"),
+                Token::None,
+                Token::String("values"),
+                Token::Seq { len: Some(0) },
+                Token::SeqEnd,
+                Token::StructEnd,
+            ],
+        )
+    }
 }

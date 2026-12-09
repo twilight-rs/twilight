@@ -1,13 +1,15 @@
 //! Validates components V2.
 
 use super::{
-    ComponentValidationError, ComponentValidationErrorType, action_row, button,
-    component_custom_id, select_menu, text_input,
+    ComponentValidationError, ComponentValidationErrorType, MENU_ACTION_ITEM_COUNT,
+    MENU_ACTION_ITEM_DESCRIPTION_LENGTH, OVERFLOW_MENU_GROUP_COUNT, action_row, button,
+    component_button_label, component_custom_id, select_menu, text_input,
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
     Checkbox, CheckboxGroup, ComponentType, Container, FileUpload, Label, MediaGallery,
-    MediaGalleryItem, RadioGroup, Section, TextDisplay, Thumbnail,
+    MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section,
+    TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -142,11 +144,13 @@ pub fn component_v2(component: &Component) -> Result<(), ComponentValidationErro
         Component::Section(s) => section(s)?,
         Component::SelectMenu(sm) => select_menu(sm, true)?,
         Component::TextDisplay(td) => text_display(td)?,
+        Component::OverflowMenu(om) => overflow_menu(om)?,
         Component::TextInput(_)
         | Component::FileUpload(_)
         | Component::Checkbox(_)
         | Component::CheckboxGroup(_)
-        | Component::RadioGroup(_) => {
+        | Component::RadioGroup(_)
+        | Component::MenuActionItem(_) => {
             return Err(ComponentValidationError {
                 kind: ComponentValidationErrorType::InvalidRootComponent {
                     kind: ComponentType::TextInput,
@@ -212,7 +216,9 @@ pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
         | Component::File(_)
         | Component::Section(_)
         | Component::Container(_)
-        | Component::Thumbnail(_) => Err(ComponentValidationError {
+        | Component::Thumbnail(_)
+        | Component::OverflowMenu(_)
+        | Component::MenuActionItem(_) => Err(ComponentValidationError {
             kind: ComponentValidationErrorType::DisallowedChildren,
         }),
     }
@@ -301,6 +307,7 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
     match section.accessory.as_ref() {
         Component::Button(b) => button(b)?,
         Component::Thumbnail(t) => thumbnail(t)?,
+        Component::OverflowMenu(om) => overflow_menu(om)?,
         _ => {
             return Err(ComponentValidationError {
                 kind: ComponentValidationErrorType::DisallowedChildren,
@@ -402,6 +409,117 @@ pub fn file_upload(file_upload: &FileUpload) -> Result<(), ComponentValidationEr
 
     if let Some(file_types) = &file_upload.file_types {
         component_file_upload_file_types(file_types.len())?;
+    }
+
+    Ok(())
+}
+
+/// Validates a menu action item.
+///
+/// # Errors
+///
+/// Returns an error of type [`MenuActionItemConflict`] if both a custom ID and
+/// URL are set.
+///
+/// Returns an error of type [`MenuActionItemStyle`] if the menu action item does
+/// not have the required field based on its style. A menu action item with a
+/// style of [`MenuActionItemStyle::Link`] must have a URL set, while menu action
+/// items of other styles must have a custom ID set.
+///
+/// Returns an error of type [`ComponentCustomIdLength`] if the provided custom ID
+/// is too long.
+///
+/// Returns an error of type [`MenuActionItemLabelLength`] if the provided label
+/// is too long.
+///
+/// Returns an error of type [`MenuActionItemDescriptionLength`] if the provided
+/// description is too long.
+///
+/// [`MenuActionItemConflict`]: ComponentValidationErrorType::MenuActionItemConflict
+/// [`MenuActionItemStyle`]: ComponentValidationErrorType::MenuActionItemStyle
+/// [`ComponentCustomIdLength`]: ComponentValidationErrorType::ComponentCustomIdLength
+/// [`MenuActionItemLabelLength`]: ComponentValidationErrorType::MenuActionItemLabelLength
+/// [`MenuActionItemDescriptionLength`]: ComponentValidationErrorType::MenuActionItemDescriptionLength
+pub fn menu_action_item(menu_action_item: &MenuActionItem) -> Result<(), ComponentValidationError> {
+    let has_custom_id = menu_action_item.custom_id.is_some();
+    let has_url = menu_action_item.url.is_some();
+
+    // First check if a custom ID and URL are both set, as they are mutually exclusive
+    if has_custom_id && has_url {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::MenuActionItemConflict,
+        });
+    }
+
+    // Then, we check if the menu action item is a link and a URL is not set.
+    //
+    // Lastly, we check if the menu action item is not a link and a custom ID is
+    // not set.
+    let is_link = menu_action_item.style == MenuActionItemStyle::Link;
+
+    if (is_link && !has_url) || (!is_link && !has_custom_id) {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::MenuActionItemStyle {
+                style: menu_action_item.style,
+            },
+        });
+    }
+
+    if let Some(custom_id) = menu_action_item.custom_id.as_ref() {
+        component_custom_id(custom_id)?;
+    }
+
+    component_button_label(&menu_action_item.label)?;
+
+    if let Some(description) = menu_action_item.description.as_ref()
+        && description.chars().count() > MENU_ACTION_ITEM_DESCRIPTION_LENGTH
+    {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::MenuActionItemDescriptionLength {
+                chars: description.chars().count(),
+            },
+        });
+    }
+
+    Ok(())
+}
+
+/// Validates an overflow menu.
+///
+/// # Errors
+///
+/// Returns an error of type [`OverflowMenuGroupCount`] if the number of groups
+/// is greater than [`OVERFLOW_MENU_GROUP_COUNT`].
+///
+/// Returns an error of type [`MenuActionItemGroupCount`] if a group has more
+/// items than [`MENU_ACTION_ITEM_COUNT`].
+///
+/// Returns errors for each menu action item based on the validation in
+/// [`menu_action_item`].
+///
+/// [`OverflowMenuGroupCount`]: ComponentValidationErrorType::OverflowMenuGroupCount
+/// [`MenuActionItemGroupCount`]: ComponentValidationErrorType::MenuActionItemGroupCount
+pub fn overflow_menu(overflow_menu: &OverflowMenu) -> Result<(), ComponentValidationError> {
+    if overflow_menu.groups.len() > OVERFLOW_MENU_GROUP_COUNT {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::OverflowMenuGroupCount {
+                count: overflow_menu.groups.len(),
+            },
+        });
+    }
+
+    for group in &overflow_menu.groups {
+        if group.components.len() > MENU_ACTION_ITEM_COUNT {
+            return Err(ComponentValidationError {
+                kind: ComponentValidationErrorType::MenuActionItemGroupCount {
+                    count: group.components.len(),
+                },
+            });
+        }
+
+        for item in &group.components {
+            menu_action_item(item)?;
+        }
     }
 
     Ok(())
@@ -704,8 +822,8 @@ mod tests {
     use std::iter;
     use twilight_model::channel::message::Component;
     use twilight_model::channel::message::component::{
-        Button, ButtonStyle, Label, RadioGroupOption, SelectMenu, SelectMenuType, TextInput,
-        TextInputStyle,
+        Button, ButtonStyle, Label, MenuActionItem, MenuActionItemStyle, OverflowMenu,
+        OverflowMenuGroup, RadioGroupOption, SelectMenu, SelectMenuType, TextInput, TextInputStyle,
     };
 
     fn wrap_in_label(component: Component) -> Component {
@@ -951,5 +1069,140 @@ mod tests {
 
         assert!(file_upload(&invalid_file_types).is_err());
         assert!(component_v2(&wrap_in_label(Component::FileUpload(invalid_file_types))).is_err());
+    }
+
+    #[test]
+    fn component_menu_action_item() {
+        let valid = MenuActionItem {
+            id: None,
+            custom_id: Some("custom_id".to_owned()),
+            label: "Label".to_owned(),
+            style: MenuActionItemStyle::Default,
+            description: None,
+            url: None,
+            emoji: None,
+            disabled: false,
+        };
+
+        assert!(menu_action_item(&valid).is_ok());
+
+        // Link style requires url
+        let link_valid = MenuActionItem {
+            id: None,
+            custom_id: None,
+            label: "Label".to_owned(),
+            style: MenuActionItemStyle::Link,
+            description: None,
+            url: Some("https://example.com".to_owned()),
+            emoji: None,
+            disabled: false,
+        };
+        assert!(menu_action_item(&link_valid).is_ok());
+
+        // Both custom_id and url set
+        let conflict = MenuActionItem {
+            custom_id: Some("custom_id".to_owned()),
+            url: Some("https://example.com".to_owned()),
+            ..valid.clone()
+        };
+        assert!(menu_action_item(&conflict).is_err());
+
+        // Link style without url
+        let link_no_url = MenuActionItem {
+            custom_id: Some("custom_id".to_owned()),
+            style: MenuActionItemStyle::Link,
+            url: None,
+            ..valid.clone()
+        };
+        assert!(menu_action_item(&link_no_url).is_err());
+
+        // Default style without custom_id
+        let default_no_custom_id = MenuActionItem {
+            custom_id: None,
+            ..valid.clone()
+        };
+        assert!(menu_action_item(&default_no_custom_id).is_err());
+
+        // Label too long
+        let invalid_label = MenuActionItem {
+            label: "a".repeat(81),
+            ..valid.clone()
+        };
+        assert!(menu_action_item(&invalid_label).is_err());
+
+        // Custom ID too long
+        let invalid_custom_id = MenuActionItem {
+            custom_id: Some(iter::repeat_n('a', 101).collect()),
+            ..valid.clone()
+        };
+        assert!(menu_action_item(&invalid_custom_id).is_err());
+
+        // Description too long
+        let invalid_description = MenuActionItem {
+            description: Some("a".repeat(101)),
+            ..valid
+        };
+        assert!(menu_action_item(&invalid_description).is_err());
+    }
+
+    #[test]
+    fn component_overflow_menu() {
+        let valid_item = MenuActionItem {
+            id: None,
+            custom_id: Some("custom_id".to_owned()),
+            label: "Label".to_owned(),
+            style: MenuActionItemStyle::Default,
+            description: None,
+            url: None,
+            emoji: None,
+            disabled: false,
+        };
+
+        let valid_group = OverflowMenuGroup {
+            label: None,
+            components: vec![valid_item.clone()],
+        };
+
+        let valid = OverflowMenu {
+            id: None,
+            groups: vec![valid_group.clone()],
+        };
+
+        assert!(overflow_menu(&valid).is_ok());
+        assert!(component_v2(&Component::OverflowMenu(valid.clone())).is_ok());
+
+        // Too many groups
+        let too_many_groups = OverflowMenu {
+            groups: iter::repeat_n(valid_group.clone(), OVERFLOW_MENU_GROUP_COUNT + 1).collect(),
+            ..valid.clone()
+        };
+        assert!(overflow_menu(&too_many_groups).is_err());
+
+        // Too many items in a group
+        let too_many_items = OverflowMenu {
+            groups: vec![OverflowMenuGroup {
+                components: iter::repeat_n(valid_item.clone(), 11).collect(),
+                ..valid_group.clone()
+            }],
+            ..valid.clone()
+        };
+        assert!(overflow_menu(&too_many_items).is_err());
+
+        // Invalid item in group (link style without url)
+        let invalid_item = MenuActionItem {
+            custom_id: Some("custom_id".to_owned()),
+            style: MenuActionItemStyle::Link,
+            url: None,
+            ..valid_item.clone()
+        };
+        let invalid_group = OverflowMenuGroup {
+            components: vec![invalid_item],
+            ..valid_group
+        };
+        let invalid_overflow = OverflowMenu {
+            groups: vec![invalid_group],
+            ..valid
+        };
+        assert!(overflow_menu(&invalid_overflow).is_err());
     }
 }
