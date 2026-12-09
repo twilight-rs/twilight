@@ -7,7 +7,7 @@ use super::{
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
     Checkbox, CheckboxGroup, ComponentType, Container, FileUpload, Label, MediaGallery,
-    MediaGalleryItem, Section, TextDisplay, Thumbnail,
+    MediaGalleryItem, RadioGroup, Section, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -44,6 +44,22 @@ pub const CHECKBOXGROUP_MAXIMUM_VALUES_REQUIREMENT: usize = 1;
 ///
 /// [1]: https://docs.discord.com/developers/components/reference#checkbox-group
 pub const CHECKBOXGROUP_MINIMUM_VALUES_LIMIT: usize = 10;
+
+/// Maximum number of [`RadioGroupOption`]s in a [`RadioGroup`].
+///
+/// This is defined in Discord's documentation, per
+/// [Discord Docs/Radio Group][1].
+///
+/// [1]: https://docs.discord.com/developers/components/reference#radio-group
+pub const RADIOGROUP_OPTION_COUNT: usize = 10;
+
+/// Minimum number of [`RadioGroupOption`]s in a [`RadioGroup`].
+///
+/// This is defined in Discord's documentation, per
+/// [Discord Docs/Radio Group][1].
+///
+/// [1]: https://docs.discord.com/developers/components/reference#radio-group
+pub const RADIOGROUP_OPTION_MIN: usize = 2;
 
 /// Maximum length of text display content.
 pub const TEXT_DISPLAY_CONTENT_LENGTH_MAX: usize = 2000;
@@ -129,7 +145,8 @@ pub fn component_v2(component: &Component) -> Result<(), ComponentValidationErro
         Component::TextInput(_)
         | Component::FileUpload(_)
         | Component::Checkbox(_)
-        | Component::CheckboxGroup(_) => {
+        | Component::CheckboxGroup(_)
+        | Component::RadioGroup(_) => {
             return Err(ComponentValidationError {
                 kind: ComponentValidationErrorType::InvalidRootComponent {
                     kind: ComponentType::TextInput,
@@ -180,6 +197,7 @@ pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
         Component::TextInput(text_input) => self::text_input(text_input, false),
         Component::FileUpload(file_upload) => self::file_upload(file_upload),
         Component::CheckboxGroup(cg) => self::checkbox_group(cg),
+        Component::RadioGroup(rg) => self::radio_group(rg),
         Component::Checkbox(c) => self::checkbox(c),
         Component::Unknown(unknown) => Err(ComponentValidationError {
             kind: ComponentValidationErrorType::InvalidChildComponent {
@@ -436,6 +454,47 @@ pub fn checkbox_group(checkbox_group: &CheckboxGroup) -> Result<(), ComponentVal
     Ok(())
 }
 
+/// Validates a radio group component.
+///
+/// # Errors
+///
+/// Returns an error of type [`ComponentCustomIdLength`] if the provided custom
+/// ID is too long.
+///
+/// Returns an error of type [`RadioGroupOptionsMissing`] if no options are
+/// provided.
+///
+/// Returns an error of type [`RadioGroupOptionCount`] if the number of options
+/// is outside the range of [`RADIOGROUP_OPTION_MIN`] to [`RADIOGROUP_OPTION_COUNT`].
+///
+/// [`ComponentCustomIdLength`]: ComponentValidationErrorType::ComponentCustomIdLength
+/// [`RadioGroupOptionsMissing`]: ComponentValidationErrorType::RadioGroupOptionsMissing
+/// [`RadioGroupOptionCount`]: ComponentValidationErrorType::RadioGroupOptionCount
+pub fn radio_group(radio_group: &RadioGroup) -> Result<(), ComponentValidationError> {
+    // custom_id length must be valid
+    component_custom_id(&radio_group.custom_id)?;
+
+    let option_count = radio_group.options.len();
+
+    // must have at least two options
+    if option_count < RADIOGROUP_OPTION_MIN {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::RadioGroupOptionsMissing,
+        });
+    }
+
+    // must not exceed max options
+    if option_count > RADIOGROUP_OPTION_COUNT {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::RadioGroupOptionCount {
+                count: option_count,
+            },
+        });
+    }
+
+    Ok(())
+}
+
 /// Validates a checkbox component.
 ///
 /// # Errors
@@ -645,7 +704,8 @@ mod tests {
     use std::iter;
     use twilight_model::channel::message::Component;
     use twilight_model::channel::message::component::{
-        Button, ButtonStyle, Label, SelectMenu, SelectMenuType, TextInput, TextInputStyle,
+        Button, ButtonStyle, Label, RadioGroupOption, SelectMenu, SelectMenuType, TextInput,
+        TextInputStyle,
     };
 
     fn wrap_in_label(component: Component) -> Component {
@@ -766,6 +826,79 @@ mod tests {
 
         assert!(label(&invalid_label_component).is_err());
         assert!(component_v2(&Component::Label(invalid_label_component)).is_err());
+    }
+
+    #[test]
+    fn component_radio_group() {
+        let valid = RadioGroup {
+            id: Some(42),
+            custom_id: "custom_id".to_owned(),
+            options: vec![
+                RadioGroupOption {
+                    default: Some(true),
+                    description: Some("Option 1".to_owned()),
+                    label: "Option 1".to_owned(),
+                    value: "option1".to_owned(),
+                },
+                RadioGroupOption {
+                    default: Some(false),
+                    description: Some("Option 2".to_owned()),
+                    label: "Option 2".to_owned(),
+                    value: "option2".to_owned(),
+                },
+            ],
+            required: Some(true),
+        };
+
+        assert!(radio_group(&valid).is_ok());
+        assert!(component_v2(&wrap_in_label(Component::RadioGroup(valid.clone()))).is_ok());
+
+        let invalid_custom_id = RadioGroup {
+            custom_id: iter::repeat_n('a', 101).collect(),
+            ..valid.clone()
+        };
+
+        assert!(radio_group(&invalid_custom_id).is_err());
+        assert!(component_v2(&wrap_in_label(Component::RadioGroup(invalid_custom_id))).is_err());
+
+        let invalid_options_missing = RadioGroup {
+            options: vec![],
+            ..valid.clone()
+        };
+
+        assert!(radio_group(&invalid_options_missing).is_err());
+        assert!(
+            component_v2(&wrap_in_label(Component::RadioGroup(
+                invalid_options_missing
+            )))
+            .is_err()
+        );
+
+        let invalid_options_too_few = RadioGroup {
+            options: vec![valid.options[0].clone()],
+            ..valid.clone()
+        };
+
+        assert!(radio_group(&invalid_options_too_few).is_err());
+        assert!(
+            component_v2(&wrap_in_label(Component::RadioGroup(
+                invalid_options_too_few
+            )))
+            .is_err()
+        );
+
+        let invalid_options_too_many = RadioGroup {
+            options: iter::repeat_n(valid.options[0].clone(), 11).collect(),
+            ..valid
+        };
+
+        assert!(radio_group(&invalid_options_too_many).is_err());
+        assert!(
+            component_v2(&wrap_in_label(Component::RadioGroup(
+                invalid_options_too_many
+            )))
+            .is_err()
+        );
     }
 
     #[test]

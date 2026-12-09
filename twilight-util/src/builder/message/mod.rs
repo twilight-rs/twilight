@@ -10,6 +10,7 @@ mod container;
 mod file_display;
 mod file_upload;
 mod label;
+mod radio_group;
 mod section;
 mod select_menu;
 mod separator;
@@ -25,6 +26,7 @@ pub use self::{
     file_display::FileDisplayBuilder,
     file_upload::FileUploadBuilder,
     label::LabelBuilder,
+    radio_group::{RadioGroupBuilder, RadioGroupOptionBuilder},
     section::SectionBuilder,
     select_menu::{SelectMenuBuilder, SelectMenuOptionBuilder},
     separator::SeparatorBuilder,

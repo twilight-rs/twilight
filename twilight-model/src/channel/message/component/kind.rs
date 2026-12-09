@@ -77,6 +77,10 @@ pub enum ComponentType {
     ///
     /// [`FileUpload`]: super::FileUpload
     FileUpload,
+    /// Component is a [`RadioGroup`] that allows for a group of selectable radio buttons in modals
+    ///
+    /// [`RadioGroup`]: super::RadioGroup
+    RadioGroup,
     /// Component is a [`CheckboxGroup`] that allows for a group of selectable checkboxes in modals
     ///
     /// [`CheckboxGroup`]: super::CheckboxGroup
@@ -109,6 +113,7 @@ impl From<u8> for ComponentType {
             17 => ComponentType::Container,
             18 => ComponentType::Label,
             19 => ComponentType::FileUpload,
+            21 => ComponentType::RadioGroup,
             22 => ComponentType::CheckboxGroup,
             23 => ComponentType::Checkbox,
             unknown => ComponentType::Unknown(unknown),
@@ -136,6 +141,7 @@ impl From<ComponentType> for u8 {
             ComponentType::Container => 17,
             ComponentType::Label => 18,
             ComponentType::FileUpload => 19,
+            ComponentType::RadioGroup => 21,
             ComponentType::CheckboxGroup => 22,
             ComponentType::Checkbox => 23,
             ComponentType::Unknown(unknown) => unknown,
@@ -178,6 +184,7 @@ impl ComponentType {
             ComponentType::Container => "Container",
             ComponentType::Label => "Label",
             ComponentType::FileUpload => "FileUpload",
+            ComponentType::RadioGroup => "RadioGroup",
             ComponentType::CheckboxGroup => "CheckboxGroup",
             ComponentType::Checkbox => "Checkbox",
             ComponentType::Unknown(_) => "Unknown",
@@ -229,6 +236,10 @@ mod tests {
         serde_test::assert_tokens(&ComponentType::Separator, &[Token::U8(14)]);
         serde_test::assert_tokens(&ComponentType::Container, &[Token::U8(17)]);
         serde_test::assert_tokens(&ComponentType::Label, &[Token::U8(18)]);
+        serde_test::assert_tokens(&ComponentType::FileUpload, &[Token::U8(19)]);
+        serde_test::assert_tokens(&ComponentType::RadioGroup, &[Token::U8(21)]);
+        serde_test::assert_tokens(&ComponentType::CheckboxGroup, &[Token::U8(22)]);
+        serde_test::assert_tokens(&ComponentType::Checkbox, &[Token::U8(23)]);
         serde_test::assert_tokens(&ComponentType::Unknown(99), &[Token::U8(99)]);
     }
 
@@ -250,6 +261,10 @@ mod tests {
         assert_eq!("Separator", ComponentType::Separator.name());
         assert_eq!("Container", ComponentType::Container.name());
         assert_eq!("Label", ComponentType::Label.name());
+        assert_eq!("FileUpload", ComponentType::FileUpload.name());
+        assert_eq!("RadioGroup", ComponentType::RadioGroup.name());
+        assert_eq!("CheckboxGroup", ComponentType::CheckboxGroup.name());
+        assert_eq!("Checkbox", ComponentType::Checkbox.name());
         assert_eq!("Unknown", ComponentType::Unknown(99).name());
     }
 }
