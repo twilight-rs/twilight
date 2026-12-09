@@ -9,6 +9,7 @@ mod action_row;
 mod button;
 mod checkbox;
 mod checkbox_group;
+mod color_picker;
 mod container;
 mod file_display;
 mod file_upload;
@@ -31,6 +32,7 @@ pub use self::{
     button::{Button, ButtonStyle},
     checkbox::Checkbox,
     checkbox_group::{CheckboxGroup, CheckboxGroupOption},
+    color_picker::ColorPicker,
     container::Container,
     file_display::FileDisplay,
     file_upload::FileUpload,
@@ -160,6 +162,8 @@ pub enum Component {
     Checkbox(Checkbox),
     /// A group of selectable checkboxes in a modal
     CheckboxGroup(CheckboxGroup),
+    /// A color picker in a modal
+    ColorPicker(ColorPicker),
     /// A group of selectable radio buttons in a modal
     RadioGroup(RadioGroup),
     /// Container that visually groups a set of components.
@@ -219,6 +223,7 @@ impl Component {
             Component::Button(_) => ComponentType::Button,
             Component::Checkbox(_) => ComponentType::Checkbox,
             Component::CheckboxGroup(_) => ComponentType::CheckboxGroup,
+            Component::ColorPicker(_) => ComponentType::ColorPicker,
             Component::Container(_) => ComponentType::Container,
             Component::RadioGroup(_) => ComponentType::RadioGroup,
             Component::File(_) => ComponentType::File,
@@ -250,6 +255,7 @@ impl Component {
             Component::Button(_)
             | Component::Checkbox(_)
             | Component::CheckboxGroup(_)
+            | Component::ColorPicker(_)
             | Component::RadioGroup(_)
             | Component::File(_)
             | Component::FileUpload(_)
@@ -290,6 +296,12 @@ impl From<Checkbox> for Component {
 impl From<CheckboxGroup> for Component {
     fn from(checkbox_group: CheckboxGroup) -> Self {
         Self::CheckboxGroup(checkbox_group)
+    }
+}
+
+impl From<ColorPicker> for Component {
+    fn from(color_picker: ColorPicker) -> Self {
+        Self::ColorPicker(color_picker)
     }
 }
 
@@ -655,7 +667,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
         let mut url: Option<Option<String>> = None;
         let mut sku_id: Option<Id<SkuMarker>> = None;
         let mut value: Option<Option<String>> = None;
-        let mut default: Option<bool> = None;
+        let mut default: Option<Value> = None;
 
         let mut id: Option<i32> = None;
         let mut content: Option<String> = None;
@@ -1182,9 +1194,30 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     .ok_or_else(|| DeError::missing_field("custom_id"))?
                     .deserialize_into()
                     .map_err(DeserializerError::into_error)?;
+                let default = default
+                    .map(Value::deserialize_into)
+                    .transpose()
+                    .map_err(DeserializerError::into_error)?;
                 Self::Value::Checkbox(Checkbox {
                     custom_id,
                     default,
+                    id,
+                })
+            }
+            ComponentType::ColorPicker => {
+                let custom_id = custom_id
+                    .flatten()
+                    .ok_or_else(|| DeError::missing_field("custom_id"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
+                let default = default
+                    .map(Value::deserialize_into::<u32>)
+                    .transpose()
+                    .map_err(DeserializerError::into_error)?;
+                Self::Value::ColorPicker(ColorPicker {
+                    custom_id,
+                    default,
+                    required: required.unwrap_or_default(),
                     id,
                 })
             }
@@ -1411,6 +1444,18 @@ impl Serialize for Component {
             }
             Component::Checkbox(checkbox) => {
                 2 + usize::from(checkbox.id.is_some()) + usize::from(checkbox.default.is_some())
+            }
+            // Required fields:
+            // - type
+            // - custom_id
+            //
+            // Optional fields:
+            // - id
+            // - default
+            // - required
+            Component::ColorPicker(color_picker) => {
+                3 + usize::from(color_picker.id.is_some())
+                    + usize::from(color_picker.default.is_some())
             }
             // Required fields:
             // - type
@@ -1743,6 +1788,17 @@ impl Serialize for Component {
                 if checkbox.default.is_some() {
                     state.serialize_field("default", &checkbox.default)?;
                 }
+            }
+            Component::ColorPicker(color_picker) => {
+                state.serialize_field("type", &ComponentType::ColorPicker)?;
+                if let Some(id) = color_picker.id {
+                    state.serialize_field("id", &id)?;
+                }
+                state.serialize_field("custom_id", &Some(&color_picker.custom_id))?;
+                if let Some(default) = color_picker.default {
+                    state.serialize_field("default", &default)?;
+                }
+                state.serialize_field("required", &color_picker.required)?;
             }
             Component::OverflowMenu(overflow_menu) => {
                 state.serialize_field("type", &ComponentType::OverflowMenu)?;
@@ -2395,6 +2451,67 @@ mod tests {
                 Token::StructEnd,
             ],
         )
+    }
+
+    #[test]
+    fn color_picker() {
+        let value = Component::ColorPicker(ColorPicker {
+            custom_id: "color".to_owned(),
+            default: Some(0x00FF_0000),
+            required: Some(true),
+            id: Some(1),
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 5,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::ColorPicker.into()),
+                Token::Str("id"),
+                Token::I32(1),
+                Token::Str("custom_id"),
+                Token::Some,
+                Token::Str("color"),
+                Token::Str("default"),
+                Token::U32(0x00FF_0000),
+                Token::Str("required"),
+                Token::Some,
+                Token::Bool(true),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn color_picker_minimal() {
+        let value = Component::ColorPicker(ColorPicker {
+            custom_id: "color".to_owned(),
+            default: None,
+            required: None,
+            id: None,
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 3,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::ColorPicker.into()),
+                Token::Str("custom_id"),
+                Token::Some,
+                Token::Str("color"),
+                Token::Str("required"),
+                Token::None,
+                Token::StructEnd,
+            ],
+        );
     }
 
     #[test]

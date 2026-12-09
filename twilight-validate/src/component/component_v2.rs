@@ -7,9 +7,9 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, ComponentType, Container, FileUpload, Label, MediaGallery,
-    MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section,
-    TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, ColorPicker, ComponentType, Container, FileUpload, Label,
+    MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup,
+    Section, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -149,6 +149,7 @@ pub fn component_v2(component: &Component) -> Result<(), ComponentValidationErro
         | Component::FileUpload(_)
         | Component::Checkbox(_)
         | Component::CheckboxGroup(_)
+        | Component::ColorPicker(_)
         | Component::RadioGroup(_)
         | Component::MenuActionItem(_) => {
             return Err(ComponentValidationError {
@@ -203,6 +204,7 @@ pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
         Component::CheckboxGroup(cg) => self::checkbox_group(cg),
         Component::RadioGroup(rg) => self::radio_group(rg),
         Component::Checkbox(c) => self::checkbox(c),
+        Component::ColorPicker(c) => self::color_picker(c),
         Component::Unknown(unknown) => Err(ComponentValidationError {
             kind: ComponentValidationErrorType::InvalidChildComponent {
                 kind: ComponentType::Unknown(*unknown),
@@ -624,6 +626,20 @@ pub fn radio_group(radio_group: &RadioGroup) -> Result<(), ComponentValidationEr
 pub fn checkbox(checkbox: &Checkbox) -> Result<(), ComponentValidationError> {
     // custom_id length must be valid
     component_custom_id(&checkbox.custom_id)?;
+    Ok(())
+}
+
+/// Validates a color picker component.
+///
+/// # Errors
+///
+/// Returns an error of type [`ComponentCustomIdLength`] if the provided custom
+/// ID is too long.
+///
+/// [`ComponentCustomIdLength`]: ComponentValidationErrorType::ComponentCustomIdLength
+pub fn color_picker(color_picker: &ColorPicker) -> Result<(), ComponentValidationError> {
+    // custom_id length must be valid
+    component_custom_id(&color_picker.custom_id)?;
     Ok(())
 }
 

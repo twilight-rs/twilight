@@ -958,6 +958,7 @@ pub fn action_row(action_row: &ActionRow, is_v2: bool) -> Result<(), ComponentVa
             | Component::Thumbnail(_)
             | Component::Checkbox(_)
             | Component::CheckboxGroup(_)
+            | Component::ColorPicker(_)
             | Component::FileUpload(_)
             | Component::RadioGroup(_)
             | Component::MenuActionItem(_) => {

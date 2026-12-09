@@ -6,6 +6,7 @@ mod action_row;
 mod button;
 mod checkbox;
 mod checkbox_group;
+mod color_picker;
 mod container;
 mod file_display;
 mod file_upload;
@@ -24,6 +25,7 @@ pub use self::{
     button::ButtonBuilder,
     checkbox::CheckboxBuilder,
     checkbox_group::{CheckboxGroupBuilder, CheckboxGroupOptionBuilder},
+    color_picker::ColorPickerBuilder,
     container::ContainerBuilder,
     file_display::FileDisplayBuilder,
     file_upload::FileUploadBuilder,
