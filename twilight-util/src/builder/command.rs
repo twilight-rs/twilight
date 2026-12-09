@@ -48,7 +48,7 @@ use twilight_model::{
     application::{
         command::{
             Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue,
-            CommandOptionType, CommandType,
+            CommandOptionType, CommandType, EntryPointHandler,
         },
         interaction::InteractionContextType,
     },
@@ -76,6 +76,7 @@ impl CommandBuilder {
             description: description.into(),
             description_localizations: None,
             guild_id: None,
+            handler: None,
             id: None,
             kind,
             name: name.into(),
@@ -111,6 +112,17 @@ impl CommandBuilder {
     /// Defaults to [`None`].
     pub const fn guild_id(mut self, guild_id: Id<GuildMarker>) -> Self {
         self.0.guild_id = Some(guild_id);
+
+        self
+    }
+
+    /// Set the entry point handler for the command.
+    ///
+    /// Only applicable for commands of type [`CommandType::EntryPoint`].
+    ///
+    /// Defaults to [`None`].
+    pub const fn handler(mut self, handler: EntryPointHandler) -> Self {
+        self.0.handler = Some(handler);
 
         self
     }
@@ -1501,6 +1513,7 @@ mod tests {
             description: String::from("Get or edit permissions for a user or a role"),
             description_localizations: None,
             guild_id: None,
+            handler: None,
             id: None,
             integration_types: None,
             kind: CommandType::ChatInput,

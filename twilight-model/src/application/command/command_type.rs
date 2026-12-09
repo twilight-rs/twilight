@@ -17,6 +17,8 @@ pub enum CommandType {
     ///
     /// Appears when a user right clicks or taps on a message.
     Message,
+    /// Entry point command (Discord type 4).
+    EntryPoint,
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -27,6 +29,7 @@ impl CommandType {
             Self::ChatInput => "ChatInput",
             Self::User => "User",
             Self::Message => "Message",
+            Self::EntryPoint => "EntryPoint",
             Self::Unknown(_) => "Unknown",
         }
     }
@@ -38,6 +41,7 @@ impl From<u8> for CommandType {
             1 => Self::ChatInput,
             2 => Self::User,
             3 => Self::Message,
+            4 => Self::EntryPoint,
             unknown => Self::Unknown(unknown),
         }
     }
@@ -49,6 +53,7 @@ impl From<CommandType> for u8 {
             CommandType::ChatInput => 1,
             CommandType::User => 2,
             CommandType::Message => 3,
+            CommandType::EntryPoint => 4,
             CommandType::Unknown(unknown) => unknown,
         }
     }
@@ -80,6 +85,7 @@ mod tests {
         serde_test::assert_tokens(&CommandType::ChatInput, &[Token::U8(1)]);
         serde_test::assert_tokens(&CommandType::User, &[Token::U8(2)]);
         serde_test::assert_tokens(&CommandType::Message, &[Token::U8(3)]);
+        serde_test::assert_tokens(&CommandType::EntryPoint, &[Token::U8(4)]);
         serde_test::assert_tokens(&CommandType::Unknown(99), &[Token::U8(99)]);
     }
 
@@ -88,6 +94,7 @@ mod tests {
         assert_eq!("ChatInput", CommandType::ChatInput.kind());
         assert_eq!("User", CommandType::User.kind());
         assert_eq!("Message", CommandType::Message.kind());
+        assert_eq!("EntryPoint", CommandType::EntryPoint.kind());
         assert_eq!("Unknown", CommandType::Unknown(99).kind());
     }
 }

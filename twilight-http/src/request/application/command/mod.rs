@@ -28,6 +28,7 @@ pub use self::{
 
 use serde::Serialize;
 use std::collections::HashMap;
+use twilight_model::application::command::EntryPointHandler;
 use twilight_model::{
     application::command::{CommandOption, CommandType},
     guild::Permissions,
@@ -58,6 +59,7 @@ struct CommandBorrowed<'a> {
     pub nsfw: Option<bool>,
     #[serde(default)]
     pub options: Option<&'a [CommandOption]>,
+    pub handler: Option<&'a EntryPointHandler>,
 }
 
 #[cfg(test)]
@@ -98,6 +100,7 @@ mod tests {
                 "command name".to_owned(),
             )])),
             nsfw: Some(true),
+            handler: None,
             options: Vec::new(),
             version: Id::new(1),
         };
@@ -112,6 +115,7 @@ mod tests {
             name_localizations: command.name_localizations.as_ref(),
             nsfw: command.nsfw,
             options: Some(&command.options),
+            handler: None,
         };
     }
 }
