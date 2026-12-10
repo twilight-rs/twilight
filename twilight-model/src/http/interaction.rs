@@ -113,6 +113,9 @@ pub enum InteractionResponseType {
     /// instead.
     #[deprecated(note = "Deprecated by Discord in favor of Premium Buttons")]
     PremiumRequired = 10,
+    /// Launch the Activity associated with the app.
+    /// Only available for apps with Activities enabled.
+    LaunchActivity = 12,
 }
 
 #[cfg(test)]
