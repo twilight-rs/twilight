@@ -206,9 +206,17 @@ impl ComponentValidationError {
 }
 
 impl Display for ComponentValidationError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        Display::fmt(&self.kind, f)
+    }
+}
+
+impl Error for ComponentValidationError {}
+
+impl Display for ComponentValidationErrorType {
     #[allow(clippy::too_many_lines)]
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        match &self.kind {
+        match self {
             ComponentValidationErrorType::ActionRowComponentCount { count } => {
                 f.write_str("an action row has ")?;
                 Display::fmt(&count, f)?;
@@ -496,8 +504,6 @@ impl Display for ComponentValidationError {
         }
     }
 }
-
-impl Error for ComponentValidationError {}
 
 /// Type of [`ComponentValidationError`] that occurred.
 #[derive(Debug)]

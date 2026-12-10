@@ -131,8 +131,12 @@ impl Display for MessageValidationError {
 
                 f.write_str(" root components are allowed")
             }
-            MessageValidationErrorType::ComponentInvalid { .. } => {
-                f.write_str("a provided component is invalid")
+            MessageValidationErrorType::ComponentInvalid { idx, kind } => {
+                f.write_str("component at index ")?;
+                Display::fmt(idx, f)?;
+                f.write_str(" is invalid: ")?;
+
+                Display::fmt(kind, f)
             }
             MessageValidationErrorType::ContentInvalid => f.write_str("message content is invalid"),
             MessageValidationErrorType::EmbedInvalid { idx, .. } => {
@@ -522,5 +526,109 @@ mod tests {
         assert!(content("a".repeat(2000)).is_ok());
 
         assert!(content("a".repeat(2001)).is_err());
+    }
+
+    #[test]
+    fn component_invalid_button_conflict_display() {
+        use twilight_model::channel::message::component::{Button, ButtonStyle};
+
+        let button = Button {
+            custom_id: Some("click".to_owned()),
+            disabled: false,
+            emoji: None,
+            id: None,
+            label: Some("Click Me".to_owned()),
+            sku_id: None,
+            style: ButtonStyle::Primary,
+            url: Some("https://example.com".to_owned()),
+        };
+        let component = Component::Button(button);
+
+        let err = components(&[component], true).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "component at index 0 is invalid: button has both a custom id and url, which is never valid"
+        );
+    }
+
+    #[test]
+    fn component_invalid_custom_id_too_long_display() {
+        use twilight_model::channel::message::component::{Button, ButtonStyle};
+
+        let long_id = "a".repeat(101);
+        let button = Button {
+            custom_id: Some(long_id),
+            disabled: false,
+            emoji: None,
+            id: None,
+            label: Some("Click Me".to_owned()),
+            sku_id: None,
+            style: ButtonStyle::Primary,
+            url: None,
+        };
+        let component = Component::Button(button);
+
+        let err = components(&[component], true).unwrap_err();
+        assert!(
+            err.to_string().contains("component at index 0 is invalid: a component's custom id is 101 characters long, but the max is 100"),
+            "error message was: {err}"
+        );
+    }
+
+    #[test]
+    fn component_invalid_second_component_display() {
+        use twilight_model::channel::message::component::{Button, ButtonStyle};
+
+        let valid_button = Button {
+            custom_id: Some("valid".to_owned()),
+            disabled: false,
+            emoji: None,
+            id: None,
+            label: Some("Valid".to_owned()),
+            sku_id: None,
+            style: ButtonStyle::Primary,
+            url: None,
+        };
+
+        let invalid_button = Button {
+            custom_id: Some("invalid".to_owned()),
+            disabled: false,
+            emoji: None,
+            id: None,
+            label: Some("Invalid".to_owned()),
+            sku_id: None,
+            style: ButtonStyle::Primary,
+            url: Some("https://example.com".to_owned()),
+        };
+
+        let component_list = vec![
+            Component::Button(valid_button),
+            Component::Button(invalid_button),
+        ];
+
+        let err = components(&component_list, true).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "component at index 1 is invalid: button has both a custom id and url, which is never valid"
+        );
+    }
+
+    #[test]
+    fn component_valid_passes() {
+        use twilight_model::channel::message::component::{Button, ButtonStyle};
+
+        let button = Button {
+            custom_id: Some("click".to_owned()),
+            disabled: false,
+            emoji: None,
+            id: None,
+            label: Some("Click Me".to_owned()),
+            sku_id: None,
+            style: ButtonStyle::Primary,
+            url: None,
+        };
+        let component = Component::Button(button);
+
+        assert!(components(&[component], true).is_ok());
     }
 }
