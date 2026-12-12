@@ -97,6 +97,10 @@ pub enum ComponentType {
     ///
     /// [`MenuActionItem`]: super::MenuActionItem
     MenuActionItem,
+    /// Component is a [`ColorPicker`] that allows picking a color in modals
+    ///
+    /// [`ColorPicker`]: super::ColorPicker
+    ColorPicker,
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -126,6 +130,7 @@ impl From<u8> for ComponentType {
             23 => ComponentType::Checkbox,
             25 => ComponentType::OverflowMenu,
             26 => ComponentType::MenuActionItem,
+            28 => ComponentType::ColorPicker,
             unknown => ComponentType::Unknown(unknown),
         }
     }
@@ -156,6 +161,7 @@ impl From<ComponentType> for u8 {
             ComponentType::Checkbox => 23,
             ComponentType::OverflowMenu => 25,
             ComponentType::MenuActionItem => 26,
+            ComponentType::ColorPicker => 28,
             ComponentType::Unknown(unknown) => unknown,
         }
     }
@@ -201,6 +207,7 @@ impl ComponentType {
             ComponentType::Checkbox => "Checkbox",
             ComponentType::OverflowMenu => "OverflowMenu",
             ComponentType::MenuActionItem => "MenuActionItem",
+            ComponentType::ColorPicker => "ColorPicker",
             ComponentType::Unknown(_) => "Unknown",
         }
     }
@@ -256,6 +263,7 @@ mod tests {
         serde_test::assert_tokens(&ComponentType::Checkbox, &[Token::U8(23)]);
         serde_test::assert_tokens(&ComponentType::OverflowMenu, &[Token::U8(25)]);
         serde_test::assert_tokens(&ComponentType::MenuActionItem, &[Token::U8(26)]);
+        serde_test::assert_tokens(&ComponentType::ColorPicker, &[Token::U8(28)]);
         serde_test::assert_tokens(&ComponentType::Unknown(99), &[Token::U8(99)]);
     }
 
@@ -283,6 +291,7 @@ mod tests {
         assert_eq!("Checkbox", ComponentType::Checkbox.name());
         assert_eq!("OverflowMenu", ComponentType::OverflowMenu.name());
         assert_eq!("MenuActionItem", ComponentType::MenuActionItem.name());
+        assert_eq!("ColorPicker", ComponentType::ColorPicker.name());
         assert_eq!("Unknown", ComponentType::Unknown(99).name());
     }
 }
