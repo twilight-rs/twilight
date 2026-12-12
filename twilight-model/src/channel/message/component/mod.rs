@@ -15,6 +15,8 @@ mod file_upload;
 mod kind;
 mod label;
 mod media_gallery;
+mod menu_action_item;
+mod overflow_menu;
 mod radio_group;
 mod section;
 mod select_menu;
@@ -35,6 +37,8 @@ pub use self::{
     kind::ComponentType,
     label::Label,
     media_gallery::{MediaGallery, MediaGalleryItem},
+    menu_action_item::{MenuActionItem, MenuActionItemStyle},
+    overflow_menu::{OverflowMenu, OverflowMenuGroup},
     radio_group::{RadioGroup, RadioGroupOption},
     section::Section,
     select_menu::{SelectDefaultValue, SelectMenu, SelectMenuOption, SelectMenuType},
@@ -180,6 +184,10 @@ pub enum Component {
     TextInput(TextInput),
     /// Small image that can be used as an accessory.
     Thumbnail(Thumbnail),
+    /// Overflow menu containing groups of menu action items.
+    OverflowMenu(OverflowMenu),
+    /// Action item within an overflow menu group.
+    MenuActionItem(MenuActionItem),
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -229,6 +237,8 @@ impl Component {
             Component::TextDisplay(_) => ComponentType::TextDisplay,
             Component::TextInput(_) => ComponentType::TextInput,
             Component::Thumbnail(_) => ComponentType::Thumbnail,
+            Component::OverflowMenu(_) => ComponentType::OverflowMenu,
+            Component::MenuActionItem(_) => ComponentType::MenuActionItem,
             Component::Unknown(unknown) => ComponentType::Unknown(*unknown),
         }
     }
@@ -244,11 +254,13 @@ impl Component {
             | Component::File(_)
             | Component::FileUpload(_)
             | Component::MediaGallery(_)
+            | Component::MenuActionItem(_)
             | Component::SelectMenu(_)
             | Component::Separator(_)
             | Component::TextDisplay(_)
             | Component::TextInput(_)
             | Component::Thumbnail(_)
+            | Component::OverflowMenu(_)
             | Component::Unknown(_) => 1,
             Component::Container(container) => 1 + container.components.len(),
             Component::Label(_) => 2,
@@ -350,6 +362,18 @@ impl From<TextInput> for Component {
 impl From<Thumbnail> for Component {
     fn from(thumbnail: Thumbnail) -> Self {
         Self::Thumbnail(thumbnail)
+    }
+}
+
+impl From<OverflowMenu> for Component {
+    fn from(overflow_menu: OverflowMenu) -> Self {
+        Self::OverflowMenu(overflow_menu)
+    }
+}
+
+impl From<MenuActionItem> for Component {
+    fn from(menu_action_item: MenuActionItem) -> Self {
+        Self::MenuActionItem(menu_action_item)
     }
 }
 
@@ -529,6 +553,28 @@ impl TryFrom<Component> for Thumbnail {
     }
 }
 
+impl TryFrom<Component> for OverflowMenu {
+    type Error = Component;
+
+    fn try_from(value: Component) -> Result<Self, Self::Error> {
+        match value {
+            Component::OverflowMenu(inner) => Ok(inner),
+            _ => Err(value),
+        }
+    }
+}
+
+impl TryFrom<Component> for MenuActionItem {
+    type Error = Component;
+
+    fn try_from(value: Component) -> Result<Self, Self::Error> {
+        match value {
+            Component::MenuActionItem(inner) => Ok(inner),
+            _ => Err(value),
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for Component {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_any(ComponentVisitor)
@@ -553,6 +599,7 @@ enum Field {
     Emoji,
     File,
     FileTypes,
+    Groups,
     Id,
     Items,
     Label,
@@ -612,6 +659,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
 
         let mut id: Option<i32> = None;
         let mut content: Option<String> = None;
+        let mut groups: Option<Vec<OverflowMenuGroup>> = None;
         let mut items: Option<Vec<MediaGalleryItem>> = None;
         let mut divider: Option<bool> = None;
         let mut spacing: Option<SeparatorSpacingSize> = None;
@@ -691,6 +739,13 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     }
 
                     file_types = Some(map.next_value()?);
+                }
+                Field::Groups => {
+                    if groups.is_some() {
+                        return Err(DeError::duplicate_field("groups"));
+                    }
+
+                    groups = Some(map.next_value()?);
                 }
                 Field::Label => {
                     if label.is_some() {
@@ -1133,6 +1188,34 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     id,
                 })
             }
+            ComponentType::OverflowMenu => {
+                let groups = groups.ok_or_else(|| DeError::missing_field("groups"))?;
+                Self::Value::OverflowMenu(OverflowMenu { id, groups })
+            }
+            ComponentType::MenuActionItem => {
+                let label = label
+                    .flatten()
+                    .ok_or_else(|| DeError::missing_field("label"))?;
+                let style = style
+                    .ok_or_else(|| DeError::missing_field("style"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
+                let custom_id = custom_id
+                    .flatten()
+                    .map(Value::deserialize_into)
+                    .transpose()
+                    .map_err(DeserializerError::into_error)?;
+                Self::Value::MenuActionItem(MenuActionItem {
+                    custom_id,
+                    disabled: disabled.unwrap_or_default(),
+                    description: description.unwrap_or_default(),
+                    emoji: emoji.unwrap_or_default(),
+                    id,
+                    label,
+                    style,
+                    url: url.unwrap_or_default(),
+                })
+            }
         })
     }
 }
@@ -1328,6 +1411,33 @@ impl Serialize for Component {
             }
             Component::Checkbox(checkbox) => {
                 2 + usize::from(checkbox.id.is_some()) + usize::from(checkbox.default.is_some())
+            }
+            // Required fields:
+            // - type
+            // - groups
+            //
+            // Optional fields:
+            // - id
+            Component::OverflowMenu(overflow_menu) => 2 + usize::from(overflow_menu.id.is_some()),
+            // Required fields:
+            // - type
+            // - label
+            // - style
+            //
+            // Optional fields:
+            // - id
+            // - custom_id
+            // - disabled
+            // - description
+            // - emoji
+            // - url
+            Component::MenuActionItem(menu_action_item) => {
+                3 + usize::from(menu_action_item.custom_id.is_some())
+                    + usize::from(menu_action_item.disabled)
+                    + usize::from(menu_action_item.description.is_some())
+                    + usize::from(menu_action_item.emoji.is_some())
+                    + usize::from(menu_action_item.url.is_some())
+                    + usize::from(menu_action_item.id.is_some())
             }
             // We are dropping fields here but nothing we can do about that for
             // the time being.
@@ -1634,6 +1744,38 @@ impl Serialize for Component {
                     state.serialize_field("default", &checkbox.default)?;
                 }
             }
+            Component::OverflowMenu(overflow_menu) => {
+                state.serialize_field("type", &ComponentType::OverflowMenu)?;
+                if let Some(id) = overflow_menu.id {
+                    state.serialize_field("id", &id)?;
+                }
+                state.serialize_field("groups", &overflow_menu.groups)?;
+            }
+            Component::MenuActionItem(menu_action_item) => {
+                state.serialize_field("type", &ComponentType::MenuActionItem)?;
+                if let Some(id) = menu_action_item.id {
+                    state.serialize_field("id", &id)?;
+                }
+                if menu_action_item.custom_id.is_some() {
+                    state.serialize_field("custom_id", &menu_action_item.custom_id)?;
+                }
+                // Due to `label` being required in some variants and optional in others,
+                // serialize as an Option.
+                state.serialize_field("label", &Some(&menu_action_item.label))?;
+                state.serialize_field("style", &menu_action_item.style)?;
+                if menu_action_item.description.is_some() {
+                    state.serialize_field("description", &menu_action_item.description)?;
+                }
+                if menu_action_item.emoji.is_some() {
+                    state.serialize_field("emoji", &menu_action_item.emoji)?;
+                }
+                if menu_action_item.url.is_some() {
+                    state.serialize_field("url", &menu_action_item.url)?;
+                }
+                if menu_action_item.disabled {
+                    state.serialize_field("disabled", &menu_action_item.disabled)?;
+                }
+            }
 
             // We are not serializing all fields so this will fail to
             // deserialize. But it is all that can be done to avoid losing
@@ -1660,6 +1802,8 @@ mod tests {
     assert_impl_all!(
         Component: From<ActionRow>,
         From<Button>,
+        From<OverflowMenu>,
+        From<MenuActionItem>,
         From<SelectMenu>,
         From<TextInput>
     );
@@ -2251,5 +2395,108 @@ mod tests {
                 Token::StructEnd,
             ],
         )
+    }
+
+    #[test]
+    fn overflow_menu() {
+        let value = Component::OverflowMenu(OverflowMenu {
+            id: Some(1),
+            groups: vec![OverflowMenuGroup {
+                label: Some("Group 1".to_owned()),
+                components: vec![MenuActionItem {
+                    custom_id: Some("action-1".to_owned()),
+                    disabled: false,
+                    description: None,
+                    emoji: None,
+                    id: None,
+                    label: "Action 1".to_owned(),
+                    style: MenuActionItemStyle::Default,
+                    url: None,
+                }],
+            }],
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 3,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::OverflowMenu.into()),
+                Token::Str("id"),
+                Token::I32(1),
+                Token::Str("groups"),
+                Token::Seq { len: Some(1) },
+                Token::Struct {
+                    name: "OverflowMenuGroup",
+                    len: 2,
+                },
+                Token::Str("label"),
+                Token::Some,
+                Token::Str("Group 1"),
+                Token::Str("components"),
+                Token::Seq { len: Some(1) },
+                Token::Struct {
+                    name: "MenuActionItem",
+                    len: 3,
+                },
+                Token::Str("custom_id"),
+                Token::Some,
+                Token::Str("action-1"),
+                Token::Str("label"),
+                Token::Str("Action 1"),
+                Token::Str("style"),
+                Token::U8(MenuActionItemStyle::Default.into()),
+                Token::StructEnd,
+                Token::SeqEnd,
+                Token::StructEnd,
+                Token::SeqEnd,
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn menu_action_item() {
+        let value = Component::MenuActionItem(MenuActionItem {
+            custom_id: Some("test-action".to_owned()),
+            disabled: true,
+            description: Some("Test description".to_owned()),
+            emoji: None,
+            id: Some(42),
+            label: "Test Action".to_owned(),
+            style: MenuActionItemStyle::Danger,
+            url: None,
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 7,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::MenuActionItem.into()),
+                Token::Str("id"),
+                Token::I32(42),
+                Token::Str("custom_id"),
+                Token::Some,
+                Token::Str("test-action"),
+                Token::Str("label"),
+                Token::Some,
+                Token::Str("Test Action"),
+                Token::Str("style"),
+                Token::U8(MenuActionItemStyle::Danger.into()),
+                Token::Str("description"),
+                Token::Some,
+                Token::Str("Test description"),
+                Token::Str("disabled"),
+                Token::Bool(true),
+                Token::StructEnd,
+            ],
+        );
     }
 }
