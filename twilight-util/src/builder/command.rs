@@ -72,7 +72,6 @@ impl CommandBuilder {
         Self(Command {
             application_id: None,
             default_member_permissions: None,
-            dm_permission: None,
             description: description.into(),
             description_localizations: None,
             guild_id: None,
@@ -132,17 +131,6 @@ impl CommandBuilder {
         default_member_permissions: Permissions,
     ) -> Self {
         self.0.default_member_permissions = Some(default_member_permissions);
-
-        self
-    }
-
-    /// Set whether the command is available in DMs.
-    ///
-    /// Defaults to [`None`].
-    #[deprecated(note = "use contexts instead")]
-    #[allow(deprecated)]
-    pub const fn dm_permission(mut self, dm_permission: bool) -> Self {
-        self.0.dm_permission = Some(dm_permission);
 
         self
     }
@@ -1497,7 +1485,6 @@ mod tests {
             application_id: None,
             contexts: None,
             default_member_permissions: None,
-            dm_permission: None,
             description: String::from("Get or edit permissions for a user or a role"),
             description_localizations: None,
             guild_id: None,

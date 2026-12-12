@@ -65,13 +65,6 @@ pub struct Command {
     /// [Discord Docs/Localization]: https://discord.com/developers/docs/interactions/application-commands#localization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description_localizations: Option<HashMap<String, String>>,
-    /// Whether the command is available in DMs.
-    ///
-    /// This is only relevant for globally-scoped commands. By default, commands
-    /// are visible in DMs.
-    #[deprecated(note = "use contexts instead")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dm_permission: Option<bool>,
     /// Guild ID of the command, if not global.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guild_id: Option<Id<GuildMarker>>,
@@ -124,7 +117,6 @@ mod tests {
                 "en-US".into(),
                 "this command is a test".into(),
             )])),
-            dm_permission: Some(false),
             guild_id: Some(Id::new(300)),
             id: Some(Id::new(200)),
             integration_types: None,
@@ -340,7 +332,7 @@ mod tests {
             &[
                 Token::Struct {
                     name: "Command",
-                    len: 12,
+                    len: 11,
                 },
                 Token::Str("application_id"),
                 Token::Some,
@@ -357,9 +349,6 @@ mod tests {
                 Token::Str("en-US"),
                 Token::Str("this command is a test"),
                 Token::MapEnd,
-                Token::Str("dm_permission"),
-                Token::Some,
-                Token::Bool(false),
                 Token::Str("guild_id"),
                 Token::Some,
                 Token::NewtypeStruct { name: "Id" },

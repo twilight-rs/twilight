@@ -138,7 +138,6 @@ impl TryIntoRequest for CreateGuildMessageCommand<'_> {
         .json(&CommandBorrowed {
             application_id: Some(self.application_id),
             default_member_permissions: fields.default_member_permissions,
-            dm_permission: None,
             description: None,
             description_localizations: None,
             kind: CommandType::Message,

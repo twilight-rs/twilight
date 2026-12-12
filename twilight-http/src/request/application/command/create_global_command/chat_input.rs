@@ -21,7 +21,6 @@ struct CreateGlobalChatInputCommandFields<'a> {
     default_member_permissions: Option<Permissions>,
     description: &'a str,
     description_localizations: Option<&'a HashMap<String, String>>,
-    dm_permission: Option<bool>,
     name: &'a str,
     name_localizations: Option<&'a HashMap<String, String>>,
     nsfw: Option<bool>,
@@ -54,7 +53,6 @@ impl<'a> CreateGlobalChatInputCommand<'a> {
             default_member_permissions: None,
             description,
             description_localizations: None,
-            dm_permission: None,
             name,
             name_localizations: None,
             nsfw: None,
@@ -104,17 +102,6 @@ impl<'a> CreateGlobalChatInputCommand<'a> {
     pub const fn default_member_permissions(mut self, default: Permissions) -> Self {
         if let Ok(fields) = self.fields.as_mut() {
             fields.default_member_permissions = Some(default);
-        }
-
-        self
-    }
-
-    /// Set whether the command is available in DMs.
-    ///
-    /// Defaults to [`None`].
-    pub const fn dm_permission(mut self, dm_permission: bool) -> Self {
-        if let Ok(fields) = self.fields.as_mut() {
-            fields.dm_permission = Some(dm_permission);
         }
 
         self
@@ -209,7 +196,6 @@ impl TryIntoRequest for CreateGlobalChatInputCommand<'_> {
         .json(&CommandBorrowed {
             application_id: Some(self.application_id),
             default_member_permissions: fields.default_member_permissions,
-            dm_permission: fields.dm_permission,
             description: Some(fields.description),
             description_localizations: fields.description_localizations,
             kind: CommandType::ChatInput,

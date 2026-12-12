@@ -44,8 +44,6 @@ struct CommandBorrowed<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_member_permissions: Option<Permissions>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dm_permission: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description_localizations: Option<&'a HashMap<String, String>>,
@@ -82,7 +80,6 @@ mod tests {
             application_id: Some(Id::new(1)),
             contexts: None,
             default_member_permissions: Some(Permissions::ADMINISTRATOR),
-            dm_permission: Some(true),
             description: "command description".to_owned(),
             description_localizations: Some(HashMap::from([(
                 "en-US".to_owned(),
@@ -104,7 +101,6 @@ mod tests {
         _ = CommandBorrowed {
             application_id: command.application_id,
             default_member_permissions: command.default_member_permissions,
-            dm_permission: command.dm_permission,
             description: Some(&command.description),
             description_localizations: command.description_localizations.as_ref(),
             kind: CommandType::ChatInput,

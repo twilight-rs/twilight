@@ -203,7 +203,6 @@ impl TryIntoRequest for CreateGuildChatInputCommand<'_> {
         .json(&CommandBorrowed {
             application_id: Some(self.application_id),
             default_member_permissions: fields.default_member_permissions,
-            dm_permission: None,
             description: Some(fields.description),
             description_localizations: fields.description_localizations,
             kind: CommandType::ChatInput,
