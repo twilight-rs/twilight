@@ -60,7 +60,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     tracing_subscriber::fmt::init();
 
     // Select rustls backend
-    rustls::crypto::ring::default_provider().install_default().unwrap();
+    rustls::crypto::aws_lc_rs::default_provider().install_default().unwrap();
 
     let client = Client::new(env::var("DISCORD_TOKEN")?);
 

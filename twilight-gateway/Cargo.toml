@@ -37,7 +37,7 @@ flate2 = { default-features = false, features = ["zlib-rs"], optional = true, ve
 
 [dev-dependencies]
 anyhow = { default-features = false, features = ["std"], version = "1" }
-rustls = { default-features = false, features = ["ring"], version = "0.23" }
+rustls = { default-features = false, features = ["aws_lc_rs"], version = "0.23" }
 serde_test = { default-features = false, version = "1.0.136" }
 static_assertions = { default-features = false, version = "1" }
 tokio = { default-features = false, features = ["macros", "test-util"], version = "1.12" }
