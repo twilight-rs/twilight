@@ -63,11 +63,15 @@ pub fn create() -> Connector {
             feature = "rustls-native-roots",
             not(feature = "rustls-platform-verifier")
         ))]
+        #[allow(deprecated)]
+        // This is deprecated since rustls 0.23.49. We need to replace it at some point, but for now this lets the build pass until we have a proper fix in place
         let tls_config = rustls::ClientConfig::builder()
             .with_native_roots()
             .expect("no usable cipher suites in crypto provider")
             .with_no_client_auth();
         #[cfg(feature = "rustls-platform-verifier")]
+        #[allow(deprecated)]
+        // This is deprecated since rustls 0.23.49. We need to replace it at some point, but for now this lets the build pass until we have a proper fix in place
         let tls_config = rustls::ClientConfig::builder()
             .try_with_platform_verifier()
             .expect("no usable cipher suites in crypto provider")
@@ -76,6 +80,8 @@ pub fn create() -> Connector {
             feature = "rustls-webpki-roots",
             not(any(feature = "rustls-native-roots", feature = "rustls-platform-verifier"))
         ))]
+        #[allow(deprecated)]
+        // This is deprecated since rustls 0.23.49. We need to replace it at some point, but for now this lets the build pass until we have a proper fix in place
         let tls_config = rustls::ClientConfig::builder()
             .with_webpki_roots()
             .with_no_client_auth();
