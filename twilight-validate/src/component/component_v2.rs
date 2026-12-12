@@ -7,9 +7,9 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, ColorPicker, ComponentType, Container, FileUpload, Label,
-    MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup,
-    Section, TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker,
+    ComponentType, Container, FileUpload, Label, MediaGallery, MediaGalleryItem, MenuActionItem,
+    MenuActionItemStyle, OverflowMenu, RadioGroup, Section, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -108,6 +108,24 @@ pub const FILE_UPLOAD_MINIMUM_VALUES_LIMIT: u8 = 10;
 /// [1]: https://discord.com/developers/docs/reference#file-type-filtering
 pub const FILE_UPLOAD_FILE_TYPES_LIMIT: usize = 10;
 
+/// Minimum number of items in a collapsible component.
+pub const COLLAPSIBLE_ITEMS_MIN: usize = 1;
+
+/// Maximum number of items in a collapsible component.
+pub const COLLAPSIBLE_ITEMS_MAX: usize = 5;
+
+/// Maximum length of a collapsible item's label.
+pub const COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX: usize = 45;
+
+/// Maximum length of a collapsible item's description.
+pub const COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX: usize = 100;
+
+/// Minimum number of components in a collapsible item.
+pub const COLLAPSIBLE_ITEM_COMPONENTS_MIN: usize = 1;
+
+/// Maximum number of components in a collapsible item.
+pub const COLLAPSIBLE_ITEM_COMPONENTS_MAX: usize = 40;
+
 /// Ensure that a top-level request component is correct in V2.
 ///
 /// Intended to ensure that a fully formed top-level component for requests
@@ -159,6 +177,7 @@ pub fn component_v2(component: &Component) -> Result<(), ComponentValidationErro
             });
         }
         Component::Thumbnail(t) => thumbnail(t)?,
+        Component::Collapsible(c) => collapsible(c)?,
         Component::Separator(_) | Component::File(_) | Component::Unknown(_) => (),
     }
 
@@ -220,6 +239,7 @@ pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
         | Component::Container(_)
         | Component::Thumbnail(_)
         | Component::OverflowMenu(_)
+        | Component::Collapsible(_)
         | Component::MenuActionItem(_) => Err(ComponentValidationError {
             kind: ComponentValidationErrorType::DisallowedChildren,
         }),
@@ -343,6 +363,7 @@ pub fn container(container: &Container) -> Result<(), ComponentValidationError> 
             Component::TextDisplay(td) => text_display(td)?,
             Component::Section(s) => section(s)?,
             Component::MediaGallery(mg) => media_gallery(mg)?,
+            Component::Collapsible(c) => collapsible(c)?,
             Component::Separator(_) | Component::File(_) => (),
             _ => {
                 return Err(ComponentValidationError {
@@ -521,6 +542,93 @@ pub fn overflow_menu(overflow_menu: &OverflowMenu) -> Result<(), ComponentValida
 
         for item in &group.components {
             menu_action_item(item)?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates a collapsible component.
+///
+/// # Errors
+///
+/// Returns an error of type [`CollapsibleItemsCount`] if the number of items
+/// is outside the range of [`COLLAPSIBLE_ITEMS_MIN`] to [`COLLAPSIBLE_ITEMS_MAX`].
+///
+/// For validation of individual items see [`collapsible_item`].
+///
+/// [`CollapsibleItemsCount`]: ComponentValidationErrorType::CollapsibleItemsCount
+pub fn collapsible(collapsible: &Collapsible) -> Result<(), ComponentValidationError> {
+    let item_count = collapsible.items.len();
+    if !(COLLAPSIBLE_ITEMS_MIN..=COLLAPSIBLE_ITEMS_MAX).contains(&item_count) {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::CollapsibleItemsCount { count: item_count },
+        });
+    }
+
+    for item in &collapsible.items {
+        collapsible_item(item)?;
+    }
+
+    Ok(())
+}
+
+/// Validates a single collapsible item.
+///
+/// # Errors
+///
+/// Returns an error of type [`CollapsibleItemLabelLength`] if the label is
+/// longer than [`COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX`].
+///
+/// Returns an error of type [`CollapsibleItemDescriptionLength`] if the
+/// description is longer than [`COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX`].
+///
+/// Returns an error of type [`CollapsibleItemComponentsCount`] if the number
+/// of components is outside the range of [`COLLAPSIBLE_ITEM_COMPONENTS_MIN`] to
+/// [`COLLAPSIBLE_ITEM_COMPONENTS_MAX`].
+///
+/// Returns an error of type [`DisallowedChildren`] if the item contains
+/// component types that are not allowed in collapsible items.
+///
+/// [`CollapsibleItemLabelLength`]: ComponentValidationErrorType::CollapsibleItemLabelLength
+/// [`CollapsibleItemDescriptionLength`]: ComponentValidationErrorType::CollapsibleItemDescriptionLength
+/// [`CollapsibleItemComponentsCount`]: ComponentValidationErrorType::CollapsibleItemComponentsCount
+/// [`DisallowedChildren`]: ComponentValidationErrorType::DisallowedChildren
+pub fn collapsible_item(item: &CollapsibleItem) -> Result<(), ComponentValidationError> {
+    let label_len = item.label.chars().count();
+    if label_len > COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::CollapsibleItemLabelLength { len: label_len },
+        });
+    }
+
+    if let Some(description) = &item.description {
+        let desc_len = description.chars().count();
+        if desc_len > COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX {
+            return Err(ComponentValidationError {
+                kind: ComponentValidationErrorType::CollapsibleItemDescriptionLength {
+                    len: desc_len,
+                },
+            });
+        }
+    }
+
+    let item_count = item.components.len();
+    if !(COLLAPSIBLE_ITEM_COMPONENTS_MIN..=COLLAPSIBLE_ITEM_COMPONENTS_MAX).contains(&item_count) {
+        return Err(ComponentValidationError {
+            kind: ComponentValidationErrorType::CollapsibleItemComponentsCount {
+                count: item_count,
+            },
+        });
+    }
+
+    for component in &item.components {
+        match component {
+            CollapsibleItemComponent::ActionRow(ar) => action_row(ar, true)?,
+            CollapsibleItemComponent::TextDisplay(td) => text_display(td)?,
+            CollapsibleItemComponent::Section(s) => section(s)?,
+            CollapsibleItemComponent::MediaGallery(mg) => media_gallery(mg)?,
+            CollapsibleItemComponent::Separator(_) | CollapsibleItemComponent::File(_) => {}
         }
     }
 
@@ -838,8 +946,9 @@ mod tests {
     use std::iter;
     use twilight_model::channel::message::Component;
     use twilight_model::channel::message::component::{
-        Button, ButtonStyle, Label, MenuActionItem, MenuActionItemStyle, OverflowMenu,
-        OverflowMenuGroup, RadioGroupOption, SelectMenu, SelectMenuType, TextInput, TextInputStyle,
+        ActionRow, Button, ButtonStyle, FileDisplay, Label, MenuActionItem, MenuActionItemStyle,
+        OverflowMenu, OverflowMenuGroup, RadioGroupOption, SelectMenu, SelectMenuType, Separator,
+        TextInput, TextInputStyle, UnfurledMediaItem,
     };
 
     fn wrap_in_label(component: Component) -> Component {
@@ -1220,5 +1329,401 @@ mod tests {
             ..valid
         };
         assert!(overflow_menu(&invalid_overflow).is_err());
+    }
+
+    #[test]
+    fn collapsible_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Valid label".to_owned(),
+            description: Some("Valid description".to_owned()),
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: Some(true),
+        };
+
+        let component = Collapsible {
+            id: Some(1),
+            items: vec![item],
+        };
+
+        assert!(collapsible(&component).is_ok());
+        assert!(component_v2(&Component::Collapsible(component)).is_ok());
+    }
+
+    #[test]
+    fn collapsible_no_items() {
+        let component = Collapsible {
+            id: None,
+            items: vec![],
+        };
+
+        let err = collapsible(&component).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemsCount { count } => {
+                assert_eq!(count, 0);
+            }
+            _ => panic!("expected CollapsibleItemsCount, got {:?}", err.kind),
+        }
+        assert!(component_v2(&Component::Collapsible(component)).is_err());
+    }
+
+    #[test]
+    fn collapsible_too_many_items() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        let component = Collapsible {
+            id: None,
+            items: vec![item; COLLAPSIBLE_ITEMS_MAX + 1],
+        };
+
+        let err = collapsible(&component).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemsCount { count } => {
+                assert_eq!(count, COLLAPSIBLE_ITEMS_MAX + 1);
+            }
+            _ => panic!("expected CollapsibleItemsCount, got {:?}", err.kind),
+        }
+        assert!(component_v2(&Component::Collapsible(component)).is_err());
+    }
+
+    #[test]
+    fn collapsible_max_items_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        let component = Collapsible {
+            id: None,
+            items: vec![item; COLLAPSIBLE_ITEMS_MAX],
+        };
+
+        assert!(collapsible(&component).is_ok());
+        assert!(component_v2(&Component::Collapsible(component)).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_label_too_long() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "a".repeat(COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX + 1),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        let err = collapsible_item(&item).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemLabelLength { len } => {
+                assert_eq!(len, COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX + 1);
+            }
+            _ => panic!("expected CollapsibleItemLabelLength, got {:?}", err.kind),
+        }
+    }
+
+    #[test]
+    fn collapsible_item_label_max_length_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "a".repeat(COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_description_too_long() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: Some("a".repeat(COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX + 1)),
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        let err = collapsible_item(&item).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemDescriptionLength { len } => {
+                assert_eq!(len, COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX + 1);
+            }
+            _ => panic!(
+                "expected CollapsibleItemDescriptionLength, got {:?}",
+                err.kind
+            ),
+        }
+    }
+
+    #[test]
+    fn collapsible_item_description_max_length_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: Some("a".repeat(COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX)),
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_with_valid_components() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Hello world".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_with_action_row() {
+        let button = Button {
+            custom_id: Some("button_id".to_owned()),
+            disabled: false,
+            emoji: None,
+            label: Some("Click".to_owned()),
+            style: ButtonStyle::Primary,
+            url: None,
+            sku_id: None,
+            id: None,
+        };
+
+        let action_row = ActionRow {
+            id: None,
+            components: vec![Component::Button(button)],
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::ActionRow(action_row)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_with_separator_and_file() {
+        let separator = Separator {
+            id: None,
+            divider: None,
+            spacing: None,
+        };
+
+        let file = FileDisplay {
+            id: None,
+            file: UnfurledMediaItem {
+                content_scan_metadata: None,
+                content_type: None,
+                height: None,
+                proxy_url: None,
+                url: "attachment://test.txt".to_owned(),
+                width: None,
+            },
+            spoiler: None,
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![
+                CollapsibleItemComponent::Separator(separator),
+                CollapsibleItemComponent::File(file),
+            ],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_with_invalid_component_in_action_row() {
+        // Action row with too many buttons (6 > max 5)
+        let button = Button {
+            custom_id: Some("button_id".to_owned()),
+            disabled: false,
+            emoji: None,
+            label: Some("Click".to_owned()),
+            style: ButtonStyle::Primary,
+            url: None,
+            sku_id: None,
+            id: None,
+        };
+
+        let action_row = ActionRow {
+            id: None,
+            components: vec![Component::Button(button); 6],
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::ActionRow(action_row)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_err());
+    }
+
+    #[test]
+    fn collapsible_item_no_components() {
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![],
+            expanded: None,
+        };
+
+        let err = collapsible_item(&item).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemComponentsCount { count } => {
+                assert_eq!(count, 0);
+            }
+            _ => panic!(
+                "expected CollapsibleItemComponentsCount, got {:?}",
+                err.kind
+            ),
+        }
+    }
+
+    #[test]
+    fn collapsible_item_too_many_components() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![
+                CollapsibleItemComponent::TextDisplay(text_display);
+                COLLAPSIBLE_ITEM_COMPONENTS_MAX + 1
+            ],
+            expanded: None,
+        };
+
+        let err = collapsible_item(&item).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemComponentsCount { count } => {
+                assert_eq!(count, COLLAPSIBLE_ITEM_COMPONENTS_MAX + 1);
+            }
+            _ => panic!(
+                "expected CollapsibleItemComponentsCount, got {:?}",
+                err.kind
+            ),
+        }
+    }
+
+    #[test]
+    fn collapsible_item_max_components_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![
+                CollapsibleItemComponent::TextDisplay(text_display);
+                COLLAPSIBLE_ITEM_COMPONENTS_MAX
+            ],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_item_min_components_valid() {
+        let text_display = TextDisplay {
+            id: None,
+            content: "Content".to_owned(),
+        };
+
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![CollapsibleItemComponent::TextDisplay(text_display)],
+            expanded: None,
+        };
+
+        assert!(collapsible_item(&item).is_ok());
+    }
+
+    #[test]
+    fn collapsible_with_item_no_components() {
+        let item = CollapsibleItem {
+            label: "Label".to_owned(),
+            description: None,
+            components: vec![],
+            expanded: None,
+        };
+
+        let component = Collapsible {
+            id: None,
+            items: vec![item],
+        };
+
+        let err = collapsible(&component).unwrap_err();
+        match err.kind {
+            ComponentValidationErrorType::CollapsibleItemComponentsCount { count } => {
+                assert_eq!(count, 0);
+            }
+            _ => panic!(
+                "expected CollapsibleItemComponentsCount, got {:?}",
+                err.kind
+            ),
+        }
     }
 }

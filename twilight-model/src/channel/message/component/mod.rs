@@ -9,6 +9,7 @@ mod action_row;
 mod button;
 mod checkbox;
 mod checkbox_group;
+mod collapsible;
 mod color_picker;
 mod container;
 mod file_display;
@@ -32,6 +33,7 @@ pub use self::{
     button::{Button, ButtonStyle},
     checkbox::Checkbox,
     checkbox_group::{CheckboxGroup, CheckboxGroupOption},
+    collapsible::{Collapsible, CollapsibleItem, CollapsibleItemComponent},
     color_picker::ColorPicker,
     container::Container,
     file_display::FileDisplay,
@@ -192,6 +194,8 @@ pub enum Component {
     OverflowMenu(OverflowMenu),
     /// Action item within an overflow menu group.
     MenuActionItem(MenuActionItem),
+    /// Collapsible section that users can toggle to show/hide nested components.
+    Collapsible(Collapsible),
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -244,6 +248,7 @@ impl Component {
             Component::Thumbnail(_) => ComponentType::Thumbnail,
             Component::OverflowMenu(_) => ComponentType::OverflowMenu,
             Component::MenuActionItem(_) => ComponentType::MenuActionItem,
+            Component::Collapsible(_) => ComponentType::Collapsible,
             Component::Unknown(unknown) => ComponentType::Unknown(*unknown),
         }
     }
@@ -267,6 +272,7 @@ impl Component {
             | Component::TextInput(_)
             | Component::Thumbnail(_)
             | Component::OverflowMenu(_)
+            | Component::Collapsible(_)
             | Component::Unknown(_) => 1,
             Component::Container(container) => 1 + container.components.len(),
             Component::Label(_) => 2,
@@ -386,6 +392,12 @@ impl From<OverflowMenu> for Component {
 impl From<MenuActionItem> for Component {
     fn from(menu_action_item: MenuActionItem) -> Self {
         Self::MenuActionItem(menu_action_item)
+    }
+}
+
+impl From<Collapsible> for Component {
+    fn from(collapsible: Collapsible) -> Self {
+        Self::Collapsible(collapsible)
     }
 }
 
@@ -587,6 +599,17 @@ impl TryFrom<Component> for MenuActionItem {
     }
 }
 
+impl TryFrom<Component> for Collapsible {
+    type Error = Component;
+
+    fn try_from(value: Component) -> Result<Self, Self::Error> {
+        match value {
+            Component::Collapsible(inner) => Ok(inner),
+            _ => Err(value),
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for Component {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_any(ComponentVisitor)
@@ -673,6 +696,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
         let mut content: Option<String> = None;
         let mut groups: Option<Vec<OverflowMenuGroup>> = None;
         let mut items: Option<Vec<MediaGalleryItem>> = None;
+        let mut collapsible_items: Option<Vec<CollapsibleItem>> = None;
         let mut divider: Option<bool> = None;
         let mut spacing: Option<SeparatorSpacingSize> = None;
         let mut file: Option<UnfurledMediaItem> = None;
@@ -865,11 +889,17 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     content = Some(map.next_value()?);
                 }
                 Field::Items => {
-                    if items.is_some() {
+                    if items.is_some() || collapsible_items.is_some() {
                         return Err(DeError::duplicate_field("items"));
                     }
 
-                    items = Some(map.next_value()?);
+                    let raw: Value = map.next_value()?;
+                    let media_result: Result<Vec<MediaGalleryItem>, _> =
+                        raw.clone().deserialize_into();
+                    items = Some(media_result.unwrap_or_default());
+                    let collapsible_result: Result<Vec<CollapsibleItem>, _> =
+                        raw.deserialize_into();
+                    collapsible_items = collapsible_result.ok();
                 }
                 Field::Divider => {
                     if divider.is_some() {
@@ -1249,6 +1279,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     url: url.unwrap_or_default(),
                 })
             }
+            ComponentType::Collapsible => {
+                let items = collapsible_items.ok_or_else(|| DeError::missing_field("items"))?;
+                Self::Value::Collapsible(Collapsible { id, items })
+            }
         })
     }
 }
@@ -1484,6 +1518,13 @@ impl Serialize for Component {
                     + usize::from(menu_action_item.url.is_some())
                     + usize::from(menu_action_item.id.is_some())
             }
+            // Required fields:
+            // - type
+            // - items
+            //
+            // Optional fields:
+            // - id
+            Component::Collapsible(collapsible) => 2 + usize::from(collapsible.id.is_some()),
             // We are dropping fields here but nothing we can do about that for
             // the time being.
             Component::Unknown(_) => 1,
@@ -1832,6 +1873,13 @@ impl Serialize for Component {
                     state.serialize_field("disabled", &menu_action_item.disabled)?;
                 }
             }
+            Component::Collapsible(collapsible) => {
+                state.serialize_field("type", &ComponentType::Collapsible)?;
+                if let Some(id) = collapsible.id {
+                    state.serialize_field("id", &id)?;
+                }
+                state.serialize_field("items", &collapsible.items)?;
+            }
 
             // We are not serializing all fields so this will fail to
             // deserialize. But it is all that can be done to avoid losing
@@ -1858,6 +1906,7 @@ mod tests {
     assert_impl_all!(
         Component: From<ActionRow>,
         From<Button>,
+        From<Collapsible>,
         From<OverflowMenu>,
         From<MenuActionItem>,
         From<SelectMenu>,
@@ -2615,5 +2664,199 @@ mod tests {
                 Token::StructEnd,
             ],
         );
+    }
+
+    #[test]
+    fn collapsible_basic() {
+        let value = Component::Collapsible(Collapsible {
+            id: Some(1),
+            items: vec![CollapsibleItem {
+                label: "Item 1".to_owned(),
+                description: Some("Description".to_owned()),
+                components: vec![],
+                expanded: Some(true),
+            }],
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 3,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::Collapsible.into()),
+                Token::Str("id"),
+                Token::I32(1),
+                Token::Str("items"),
+                Token::Seq { len: Some(1) },
+                Token::Struct {
+                    name: "CollapsibleItem",
+                    len: 4,
+                },
+                Token::Str("label"),
+                Token::Str("Item 1"),
+                Token::Str("description"),
+                Token::Some,
+                Token::Str("Description"),
+                Token::Str("components"),
+                Token::Seq { len: Some(0) },
+                Token::SeqEnd,
+                Token::Str("expanded"),
+                Token::Some,
+                Token::Bool(true),
+                Token::StructEnd,
+                Token::SeqEnd,
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn collapsible_item_component_text_display() {
+        let value = CollapsibleItemComponent::TextDisplay(TextDisplay {
+            content: "Hello world".to_owned(),
+            id: None,
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::TextDisplay.into()),
+                Token::Str("content"),
+                Token::Str("Hello world"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn collapsible_item_component_separator() {
+        let value = CollapsibleItemComponent::Separator(Separator {
+            divider: None,
+            id: None,
+            spacing: None,
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 1,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::Separator.into()),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn collapsible_with_nested_components() {
+        let value = Component::Collapsible(Collapsible {
+            id: None,
+            items: vec![CollapsibleItem {
+                label: "Details".to_owned(),
+                description: None,
+                components: vec![
+                    CollapsibleItemComponent::TextDisplay(TextDisplay {
+                        content: "Some text".to_owned(),
+                        id: None,
+                    }),
+                    CollapsibleItemComponent::Separator(Separator {
+                        divider: None,
+                        id: None,
+                        spacing: None,
+                    }),
+                ],
+                expanded: None,
+            }],
+        });
+
+        serde_test::assert_tokens(
+            &value,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::Collapsible.into()),
+                Token::Str("items"),
+                Token::Seq { len: Some(1) },
+                Token::Struct {
+                    name: "CollapsibleItem",
+                    len: 2,
+                },
+                Token::Str("label"),
+                Token::Str("Details"),
+                Token::Str("components"),
+                Token::Seq { len: Some(2) },
+                Token::Struct {
+                    name: "Component",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::TextDisplay.into()),
+                Token::Str("content"),
+                Token::Str("Some text"),
+                Token::StructEnd,
+                Token::Struct {
+                    name: "Component",
+                    len: 1,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::Separator.into()),
+                Token::StructEnd,
+                Token::SeqEnd,
+                Token::StructEnd,
+                Token::SeqEnd,
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn collapsible_deserialize() {
+        let json = r#"{
+            "type": 24,
+            "id": 5,
+            "items": [
+                {
+                    "label": "Test Item",
+                    "description": "A test description",
+                    "components": [
+                        {
+                            "type": 10,
+                            "content": "Hello world"
+                        }
+                    ],
+                    "expanded": true
+                }
+            ]
+        }"#;
+
+        let component: Component =
+            serde_json::from_str(json).expect("failed to deserialize collapsible");
+        let collapsible: Collapsible = component
+            .try_into()
+            .expect("expected Collapsible component");
+
+        assert_eq!(collapsible.id, Some(5));
+        assert_eq!(collapsible.items.len(), 1);
+        assert_eq!(collapsible.items[0].label, "Test Item");
+        assert_eq!(
+            collapsible.items[0].description,
+            Some("A test description".to_owned())
+        );
+        assert_eq!(collapsible.items[0].expanded, Some(true));
+        assert_eq!(collapsible.items[0].components.len(), 1);
     }
 }

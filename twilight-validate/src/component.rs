@@ -13,14 +13,18 @@ use twilight_model::channel::message::component::{
 
 pub use component_v2::{
     CHECKBOXGROUP_MAXIMUM_VALUES_LIMIT, CHECKBOXGROUP_MAXIMUM_VALUES_REQUIREMENT,
-    CHECKBOXGROUP_MINIMUM_VALUES_LIMIT, CHECKBOXGROUP_OPTION_COUNT, FILE_UPLOAD_FILE_TYPES_LIMIT,
+    CHECKBOXGROUP_MINIMUM_VALUES_LIMIT, CHECKBOXGROUP_OPTION_COUNT,
+    COLLAPSIBLE_ITEM_COMPONENTS_MAX, COLLAPSIBLE_ITEM_COMPONENTS_MIN,
+    COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX, COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX,
+    COLLAPSIBLE_ITEMS_MAX, COLLAPSIBLE_ITEMS_MIN, FILE_UPLOAD_FILE_TYPES_LIMIT,
     FILE_UPLOAD_MAXIMUM_VALUES_LIMIT, FILE_UPLOAD_MINIMUM_VALUES_LIMIT,
     LABEL_DESCRIPTION_LENGTH_MAX, LABEL_LABEL_LENGTH_MAX,
     MEDIA_GALLERY_ITEM_DESCRIPTION_LENGTH_MAX, MEDIA_GALLERY_ITEMS_MAX, MEDIA_GALLERY_ITEMS_MIN,
     RADIOGROUP_OPTION_COUNT, RADIOGROUP_OPTION_MIN, SECTION_COMPONENTS_MAX, SECTION_COMPONENTS_MIN,
-    TEXT_DISPLAY_CONTENT_LENGTH_MAX, THUMBNAIL_DESCRIPTION_LENGTH_MAX, component_v2, container,
-    file_upload, label, media_gallery, media_gallery_item, menu_action_item, overflow_menu,
-    radio_group, section, text_display, thumbnail,
+    TEXT_DISPLAY_CONTENT_LENGTH_MAX, THUMBNAIL_DESCRIPTION_LENGTH_MAX, collapsible,
+    collapsible_item, component_v2, container, file_upload, label, media_gallery,
+    media_gallery_item, menu_action_item, overflow_menu, radio_group, section, text_display,
+    thumbnail,
 };
 
 /// Maximum number of [`Component`]s allowed inside an [`ActionRow`].
@@ -569,6 +573,38 @@ impl Display for ComponentValidationErrorType {
 
                 Display::fmt(&MENU_ACTION_ITEM_COUNT, f)
             }
+            ComponentValidationErrorType::CollapsibleItemsCount { count } => {
+                f.write_str("a collapsible component has ")?;
+                Display::fmt(&count, f)?;
+                f.write_str(" items, but must be between ")?;
+                Display::fmt(&component_v2::COLLAPSIBLE_ITEMS_MIN, f)?;
+                f.write_str(" and ")?;
+
+                Display::fmt(&component_v2::COLLAPSIBLE_ITEMS_MAX, f)
+            }
+            ComponentValidationErrorType::CollapsibleItemLabelLength { len } => {
+                f.write_str("a collapsible item's label is ")?;
+                Display::fmt(&len, f)?;
+                f.write_str(" characters long, but the max is ")?;
+
+                Display::fmt(&COLLAPSIBLE_ITEM_LABEL_LENGTH_MAX, f)
+            }
+            ComponentValidationErrorType::CollapsibleItemDescriptionLength { len } => {
+                f.write_str("a collapsible item's description is ")?;
+                Display::fmt(&len, f)?;
+                f.write_str(" characters long, but the max is ")?;
+
+                Display::fmt(&COLLAPSIBLE_ITEM_DESCRIPTION_LENGTH_MAX, f)
+            }
+            ComponentValidationErrorType::CollapsibleItemComponentsCount { count } => {
+                f.write_str("a collapsible item has ")?;
+                Display::fmt(&count, f)?;
+                f.write_str(" components, but the min is ")?;
+                Display::fmt(&COLLAPSIBLE_ITEM_COMPONENTS_MIN, f)?;
+                f.write_str(" and the max is ")?;
+
+                Display::fmt(&COLLAPSIBLE_ITEM_COMPONENTS_MAX, f)
+            }
         }
     }
 }
@@ -844,6 +880,26 @@ pub enum ComponentValidationErrorType {
         /// Number of menu action items that were provided.
         count: usize,
     },
+    /// The number of items in a collapsible component is outside the valid range.
+    CollapsibleItemsCount {
+        /// Number of items in the collapsible component.
+        count: usize,
+    },
+    /// The label of a collapsible item is too long.
+    CollapsibleItemLabelLength {
+        /// Length of the provided label.
+        len: usize,
+    },
+    /// The description of a collapsible item is too long.
+    CollapsibleItemDescriptionLength {
+        /// Length of the provided description.
+        len: usize,
+    },
+    /// The number of components in a collapsible item is outside the valid range.
+    CollapsibleItemComponentsCount {
+        /// Number of components in the collapsible item.
+        count: usize,
+    },
 }
 
 /// Ensure that a top-level request component is correct in V1.
@@ -967,6 +1023,7 @@ pub fn action_row(action_row: &ActionRow, is_v2: bool) -> Result<(), ComponentVa
             | Component::ColorPicker(_)
             | Component::FileUpload(_)
             | Component::RadioGroup(_)
+            | Component::Collapsible(_)
             | Component::MenuActionItem(_) => {
                 return Err(ComponentValidationError {
                     kind: if is_v2 {

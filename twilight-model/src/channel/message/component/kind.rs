@@ -101,6 +101,10 @@ pub enum ComponentType {
     ///
     /// [`ColorPicker`]: super::ColorPicker
     ColorPicker,
+    /// Component is a [`Collapsible`] section that users can toggle to show/hide the components nested inside.
+    ///
+    /// [`Collapsible`]: super::Collapsible
+    Collapsible,
     /// Variant value is unknown to the library.
     Unknown(u8),
 }
@@ -128,6 +132,7 @@ impl From<u8> for ComponentType {
             21 => ComponentType::RadioGroup,
             22 => ComponentType::CheckboxGroup,
             23 => ComponentType::Checkbox,
+            24 => ComponentType::Collapsible,
             25 => ComponentType::OverflowMenu,
             26 => ComponentType::MenuActionItem,
             28 => ComponentType::ColorPicker,
@@ -159,6 +164,7 @@ impl From<ComponentType> for u8 {
             ComponentType::RadioGroup => 21,
             ComponentType::CheckboxGroup => 22,
             ComponentType::Checkbox => 23,
+            ComponentType::Collapsible => 24,
             ComponentType::OverflowMenu => 25,
             ComponentType::MenuActionItem => 26,
             ComponentType::ColorPicker => 28,
@@ -205,6 +211,7 @@ impl ComponentType {
             ComponentType::RadioGroup => "RadioGroup",
             ComponentType::CheckboxGroup => "CheckboxGroup",
             ComponentType::Checkbox => "Checkbox",
+            ComponentType::Collapsible => "Collapsible",
             ComponentType::OverflowMenu => "OverflowMenu",
             ComponentType::MenuActionItem => "MenuActionItem",
             ComponentType::ColorPicker => "ColorPicker",
@@ -261,6 +268,7 @@ mod tests {
         serde_test::assert_tokens(&ComponentType::RadioGroup, &[Token::U8(21)]);
         serde_test::assert_tokens(&ComponentType::CheckboxGroup, &[Token::U8(22)]);
         serde_test::assert_tokens(&ComponentType::Checkbox, &[Token::U8(23)]);
+        serde_test::assert_tokens(&ComponentType::Collapsible, &[Token::U8(24)]);
         serde_test::assert_tokens(&ComponentType::OverflowMenu, &[Token::U8(25)]);
         serde_test::assert_tokens(&ComponentType::MenuActionItem, &[Token::U8(26)]);
         serde_test::assert_tokens(&ComponentType::ColorPicker, &[Token::U8(28)]);
@@ -289,6 +297,7 @@ mod tests {
         assert_eq!("RadioGroup", ComponentType::RadioGroup.name());
         assert_eq!("CheckboxGroup", ComponentType::CheckboxGroup.name());
         assert_eq!("Checkbox", ComponentType::Checkbox.name());
+        assert_eq!("Collapsible", ComponentType::Collapsible.name());
         assert_eq!("OverflowMenu", ComponentType::OverflowMenu.name());
         assert_eq!("MenuActionItem", ComponentType::MenuActionItem.name());
         assert_eq!("ColorPicker", ComponentType::ColorPicker.name());

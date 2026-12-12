@@ -6,6 +6,7 @@ mod action_row;
 mod button;
 mod checkbox;
 mod checkbox_group;
+mod collapsible;
 mod color_picker;
 mod container;
 mod file_display;
@@ -25,6 +26,7 @@ pub use self::{
     button::ButtonBuilder,
     checkbox::CheckboxBuilder,
     checkbox_group::{CheckboxGroupBuilder, CheckboxGroupOptionBuilder},
+    collapsible::{CollapsibleBuilder, CollapsibleItemBuilder},
     color_picker::ColorPickerBuilder,
     container::ContainerBuilder,
     file_display::FileDisplayBuilder,

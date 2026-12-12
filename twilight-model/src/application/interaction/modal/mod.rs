@@ -596,6 +596,7 @@ impl<'de> Visitor<'de> for ModalInteractionDataComponentVisitor {
             | ComponentType::File
             | ComponentType::Separator
             | ComponentType::Container
+            | ComponentType::Collapsible
             | ComponentType::OverflowMenu
             | ComponentType::MenuActionItem
             | ComponentType::Unknown(_) => Self::Value::Unknown(kind.into()),
