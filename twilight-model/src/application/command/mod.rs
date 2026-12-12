@@ -10,10 +10,12 @@
 pub mod permissions;
 
 mod command_type;
+mod entry_point_handler;
 mod option;
 
 pub use self::{
     command_type::CommandType,
+    entry_point_handler::EntryPointHandler,
     option::{
         CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
         CommandOptionValue,
@@ -89,6 +91,11 @@ pub struct Command {
     /// Defaults to false.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nsfw: Option<bool>,
+    /// Handler type for entry point commands.
+    ///
+    /// Only applicable for commands of type [`CommandType::EntryPoint`].
+    #[serde(rename = "handler", skip_serializing_if = "Option::is_none")]
+    pub handler: Option<EntryPointHandler>,
     #[serde(default)]
     pub options: Vec<CommandOption>,
     /// Autoincrementing version identifier.
@@ -118,6 +125,7 @@ mod tests {
                 "this command is a test".into(),
             )])),
             guild_id: Some(Id::new(300)),
+            handler: None,
             id: Some(Id::new(200)),
             integration_types: None,
             kind: CommandType::ChatInput,

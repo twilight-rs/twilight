@@ -210,6 +210,7 @@ impl TryIntoRequest for CreateGuildChatInputCommand<'_> {
             name_localizations: fields.name_localizations,
             nsfw: fields.nsfw,
             options: fields.options,
+            handler: None,
         })
         .build()
     }
