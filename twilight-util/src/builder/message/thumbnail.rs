@@ -1,4 +1,4 @@
-use twilight_model::channel::message::component::{Thumbnail, UnfurledMediaItem};
+use twilight_model::channel::message::component::{Thumbnail, ThumbnailSize, UnfurledMediaItem};
 
 /// Create a thumbnail with a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -13,6 +13,7 @@ impl ThumbnailBuilder {
             media,
             description: None,
             spoiler: None,
+            size: None,
         })
     }
 
@@ -33,6 +34,13 @@ impl ThumbnailBuilder {
     /// Set the description of this thumbnail.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.0.description.replace(Some(description.into()));
+
+        self
+    }
+
+    /// Set the size of this thumbnail.
+    pub const fn size(mut self, size: ThumbnailSize) -> Self {
+        self.0.size.replace(size);
 
         self
     }
@@ -73,9 +81,35 @@ mod tests {
             media: media.clone(),
             description: None,
             spoiler: None,
+            size: None,
         };
 
         let actual = ThumbnailBuilder::new(media).build();
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn builder_with_size() {
+        let media = UnfurledMediaItem {
+            content_scan_metadata: None,
+            url: "http://www.example.com/example.png".to_string(),
+            proxy_url: None,
+            height: None,
+            width: None,
+            content_type: None,
+        };
+        let expected = Thumbnail {
+            id: None,
+            media: media.clone(),
+            description: None,
+            spoiler: None,
+            size: Some(ThumbnailSize::Large),
+        };
+
+        let actual = ThumbnailBuilder::new(media)
+            .size(ThumbnailSize::Large)
+            .build();
 
         assert_eq!(actual, expected);
     }

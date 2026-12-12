@@ -49,7 +49,7 @@ pub use self::{
     separator::{Separator, SeparatorSpacingSize},
     text_display::TextDisplay,
     text_input::{TextInput, TextInputStyle},
-    thumbnail::Thumbnail,
+    thumbnail::{Thumbnail, ThumbnailSize},
     unfurled_media::{ContentScanMetadata, ContentScanMetadataFlags, UnfurledMediaItem},
 };
 
@@ -647,6 +647,7 @@ enum Field {
     Placeholder,
     Required,
     SkuId,
+    Size,
     Spacing,
     Spoiler,
     Style,
@@ -707,6 +708,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
         let mut accent_color: Option<Option<u32>> = None;
         let mut component: Option<Component> = None;
         let mut file_types: Option<Option<Vec<String>>> = None;
+        let mut size: Option<ThumbnailSize> = None;
 
         loop {
             let key = match map.next_key() {
@@ -921,6 +923,13 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     }
 
                     file = Some(map.next_value()?);
+                }
+                Field::Size => {
+                    if size.is_some() {
+                        return Err(DeError::duplicate_field("size"));
+                    }
+
+                    size = Some(map.next_value()?);
                 }
                 Field::Spoiler => {
                     if spoiler.is_some() {
@@ -1139,6 +1148,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     id,
                     media,
                     spoiler,
+                    size,
                 })
             }
             ComponentType::Container => {
@@ -1427,10 +1437,12 @@ impl Serialize for Component {
             // - id
             // - description
             // - spoiler
+            // - size
             Component::Thumbnail(thumbnail) => {
                 2 + usize::from(thumbnail.spoiler.is_some())
                     + usize::from(thumbnail.description.is_some())
                     + usize::from(thumbnail.id.is_some())
+                    + usize::from(thumbnail.size.is_some())
             }
             // Required fields:
             // - type
@@ -1755,6 +1767,9 @@ impl Serialize for Component {
                 }
                 if let Some(spoiler) = thumbnail.spoiler {
                     state.serialize_field("spoiler", &spoiler)?;
+                }
+                if let Some(size) = thumbnail.size {
+                    state.serialize_field("size", &size)?;
                 }
             }
             Component::Label(label) => {
@@ -2858,5 +2873,46 @@ mod tests {
         );
         assert_eq!(collapsible.items[0].expanded, Some(true));
         assert_eq!(collapsible.items[0].components.len(), 1);
+    }
+
+    #[test]
+    fn thumbnail_component_with_size() {
+        let component = Component::Thumbnail(Thumbnail {
+            description: None,
+            id: None,
+            media: UnfurledMediaItem {
+                content_scan_metadata: None,
+                content_type: None,
+                height: None,
+                proxy_url: None,
+                url: "https://example.com/image.png".to_string(),
+                width: None,
+            },
+            spoiler: None,
+            size: Some(ThumbnailSize::Large),
+        });
+
+        serde_test::assert_tokens(
+            &component,
+            &[
+                Token::Struct {
+                    name: "Component",
+                    len: 3,
+                },
+                Token::Str("type"),
+                Token::U8(ComponentType::Thumbnail.into()),
+                Token::Str("media"),
+                Token::Struct {
+                    name: "UnfurledMediaItem",
+                    len: 1,
+                },
+                Token::Str("url"),
+                Token::Str("https://example.com/image.png"),
+                Token::StructEnd,
+                Token::Str("size"),
+                Token::U8(1),
+                Token::StructEnd,
+            ],
+        );
     }
 }
