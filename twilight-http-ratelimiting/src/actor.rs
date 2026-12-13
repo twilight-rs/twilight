@@ -172,23 +172,18 @@ pub async fn runner(
             biased;
             () = &mut gc_interval => {
                 let _span = tracing::debug_span!("gc").entered();
+                // TODO: it may be possible to delete orphan queues ahead of time.
+                queues.retain(|(hash, queue)| {
+                    let retain = queue.in_flight || !queue.pending.is_empty() || queue.reset.is_some();
+                    if !retain {
+                        tracing::debug!(hash, "removed");
+                    }
+
+                    retain
+                });
                 buckets.retain(|endpoint, bucket| {
                     let hash = hasher.bucket(bucket, endpoint);
-                    match queues.find_entry(hash, |&(key, _)| key == hash) {
-                        Ok(entry) => {
-                            let (_, queue) = entry.get();
-
-                            let retain = queue.in_flight || !queue.pending.is_empty() || queue.reset.is_some();
-                            if !retain {
-                                entry.remove();
-                                tracing::debug!(hash, "removed");
-                            }
-
-                            retain
-                        }
-                        // Already removed.
-                        Err(_) => false,
-                    }
+                    queues.find(hash, |&(key, _)| key == hash).is_some()
                 });
                 gc_interval.as_mut().reset(Instant::now() + GC_INTERVAL);
             }
