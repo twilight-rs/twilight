@@ -64,7 +64,7 @@ pub const RADIOGROUP_OPTION_COUNT: usize = 10;
 pub const RADIOGROUP_OPTION_MIN: usize = 2;
 
 /// Maximum length of text display content.
-pub const TEXT_DISPLAY_CONTENT_LENGTH_MAX: usize = 2000;
+pub const TEXT_DISPLAY_CONTENT_LENGTH_MAX: usize = 4000;
 
 /// Minimum amount of items in a media gallery.
 pub const MEDIA_GALLERY_ITEMS_MIN: usize = 1;
